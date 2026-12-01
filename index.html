@@ -1,0 +1,3421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Madrid Puerta de Atocha — Architectural & Engineering 3D Presentation</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1116'/%3E%3Cpath d='M12 46 A20 20 0 0 1 52 46' fill='none' stroke='%23e8b976' stroke-width='5' stroke-linecap='round'/%3E%3Cline x1='8' y1='46' x2='56' y2='46' stroke='%23e8b976' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-glass: rgba(14, 17, 22, 0.72);
+      --bg-glass-strong: rgba(12, 15, 20, 0.86);
+      --border-glass: rgba(255, 255, 255, 0.14);
+      --border-accent: rgba(232, 185, 118, 0.45);
+      --text-primary: #f6f3ed;
+      --text-secondary: rgba(240, 235, 226, 0.78);
+      --text-muted: rgba(240, 235, 226, 0.52);
+      --accent-gold: #e8b976;
+      --accent-terracotta: #d97a54;
+      --accent-cyan: #67d7e8;
+      --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.45);
+      --radius-lg: 18px;
+      --radius-pill: 999px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e14;
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Subtle cinematic vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 54%, rgba(6,9,14,0.48) 100%);
+      transition: opacity 0.6s var(--ease-out);
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 42%, #1a1f2b 0%, #0b0e14 78%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      transition: opacity 0.8s var(--ease-out), visibility 0.8s;
+    }
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-arch {
+      width: 68px;
+      height: 44px;
+      border: 2px solid var(--accent-gold);
+      border-bottom: none;
+      border-radius: 68px 68px 0 0;
+      position: relative;
+      animation: pulseArch 1.8s ease-in-out infinite;
+    }
+    .loader-arch::after {
+      content: '';
+      position: absolute;
+      inset: 8px 8px 0 8px;
+      border: 1.5px solid rgba(232, 185, 118, 0.45);
+      border-bottom: none;
+      border-radius: 50px 50px 0 0;
+    }
+    @keyframes pulseArch {
+      0%, 100% { opacity: 0.45; transform: scale(0.97); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+    .loader-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+    .loader-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      opacity: 0.85;
+    }
+
+    /* 3D Projected Callout Pins Layer */
+    #pins-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+      transition: opacity 0.45s var(--ease-out);
+    }
+    body.cinema-mode #pins-layer {
+      opacity: 0;
+    }
+    .pin {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.35s var(--ease-out);
+      will-change: transform, opacity;
+    }
+    .pin.visible {
+      opacity: 1;
+    }
+    .pin-label {
+      background: rgba(12, 16, 22, 0.8);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 185, 118, 0.4);
+      border-radius: 8px;
+      padding: 5px 10px;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .pin-title {
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+    .pin-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      color: var(--accent-gold);
+      letter-spacing: 0.04em;
+      margin-top: 1px;
+    }
+    .pin-stem {
+      width: 1px;
+      height: 18px;
+      background: linear-gradient(to bottom, rgba(232, 185, 118, 0.85), rgba(232, 185, 118, 0.15));
+    }
+    .pin-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-gold);
+      box-shadow: 0 0 0 4px rgba(232, 185, 118, 0.22), 0 0 12px rgba(232, 185, 118, 0.8);
+    }
+    .pin.pin-cyan .pin-label {
+      border-color: rgba(103, 215, 232, 0.5);
+    }
+    .pin.pin-cyan .pin-sub {
+      color: var(--accent-cyan);
+    }
+    .pin.pin-cyan .pin-stem {
+      background: linear-gradient(to bottom, rgba(103, 215, 232, 0.9), rgba(103, 215, 232, 0.15));
+    }
+    .pin.pin-cyan .pin-dot {
+      background: var(--accent-cyan);
+      box-shadow: 0 0 0 4px rgba(103, 215, 232, 0.25), 0 0 14px rgba(103, 215, 232, 0.85);
+    }
+
+    /* Top Header HUD */
+    .top-bar {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      right: 24px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+      transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+    }
+    body.cinema-mode .top-bar {
+      opacity: 0;
+      transform: translateY(-14px);
+      pointer-events: none;
+    }
+
+    .brand-badge {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+    .brand-mark {
+      width: 24px;
+      height: 16px;
+      border: 1.8px solid var(--accent-gold);
+      border-bottom: none;
+      border-radius: 24px 24px 0 0;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .brand-mark::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: -3px;
+      right: -3px;
+      height: 1.5px;
+      background: var(--accent-gold);
+    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .brand-name {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+    .brand-loc {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .top-controls {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hud-pill-group {
+      display: flex;
+      align-items: center;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-pill);
+      padding: 4px;
+      gap: 2px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-primary);
+    }
+    .hud-btn.active {
+      background: rgba(232, 185, 118, 0.2);
+      color: var(--accent-gold);
+      box-shadow: inset 0 0 0 1px rgba(232, 185, 118, 0.35);
+    }
+    .hud-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .hud-kbd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      opacity: 0.55;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      padding: 1px 4px;
+      line-height: 1.1;
+    }
+
+    /* Floating Cinema Mode Exit Pill */
+    #cinema-exit {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-10px);
+      transition: opacity 0.35s var(--ease-out), transform 0.35s var(--ease-out);
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-accent);
+      color: var(--accent-gold);
+      border-radius: var(--radius-pill);
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+    body.cinema-mode #cinema-exit {
+      opacity: 0.9;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    #cinema-exit:hover {
+      opacity: 1;
+      background: rgba(232, 185, 118, 0.16);
+    }
+
+    /* Orbit Mode Banner */
+    #orbit-hint {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 18;
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(14, 17, 22, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-pill);
+      padding: 7px 16px;
+      font-size: 12px;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.3s var(--ease-out), transform 0.3s var(--ease-out);
+    }
+    body.orbit-mode #orbit-hint {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    body.cinema-mode #orbit-hint {
+      opacity: 0;
+    }
+
+    /* Editorial Slide Card */
+    .slide-card {
+      position: fixed;
+      left: 24px;
+      bottom: 84px;
+      width: min(420px, calc(100vw - 48px));
+      z-index: 20;
+      background: var(--bg-glass);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px 22px;
+      box-shadow: var(--shadow-card);
+      transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+    }
+    body.cinema-mode .slide-card {
+      opacity: 0;
+      transform: translateY(20px);
+      pointer-events: none;
+    }
+    .slide-card.transitioning .card-inner {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    .card-inner {
+      transition: opacity 0.32s var(--ease-out), transform 0.32s var(--ease-out);
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 12px;
+    }
+    .chapter-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .chapter-tag::before {
+      content: '';
+      width: 18px;
+      height: 1.5px;
+      background: var(--accent-gold);
+      display: inline-block;
+    }
+    .era-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+    }
+
+    .card-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 30px;
+      font-weight: 600;
+      line-height: 1.12;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+    .card-subtitle {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--accent-gold);
+      opacity: 0.92;
+      margin-bottom: 12px;
+      letter-spacing: 0.01em;
+    }
+    .card-body {
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+    }
+
+    .specs-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.11);
+    }
+    .spec-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .spec-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+    .spec-lbl {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    /* Bottom Navigation Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 20px;
+      left: 24px;
+      right: 24px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+      transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+    }
+    body.cinema-mode .bottom-dock {
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+    }
+
+    .nav-controls {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-pill);
+      padding: 6px 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+    }
+
+    .nav-arrow {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    }
+    .nav-arrow:hover {
+      background: rgba(232, 185, 118, 0.2);
+      border-color: rgba(232, 185, 118, 0.45);
+      color: var(--accent-gold);
+    }
+    .nav-arrow:active {
+      transform: scale(0.94);
+    }
+    .nav-arrow svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .dots-track {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px;
+    }
+    .dot-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.24);
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      padding: 0;
+      position: relative;
+      transition: width 0.3s var(--ease-out), background 0.3s;
+    }
+    .dot-btn:hover {
+      background: rgba(255, 255, 255, 0.55);
+    }
+    .dot-btn.active {
+      width: 28px;
+      background: var(--accent-gold);
+      box-shadow: 0 0 12px rgba(232, 185, 118, 0.55);
+    }
+    .dot-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      background: rgba(12, 16, 22, 0.92);
+      border: 1px solid var(--border-glass);
+      color: var(--text-primary);
+      font-size: 11px;
+      white-space: nowrap;
+      padding: 4px 9px;
+      border-radius: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .dot-btn:hover::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .slide-counter {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      padding: 0 8px 0 4px;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    /* Auto-tour Progress Ring / Bar */
+    .auto-progress-wrap {
+      width: 100%;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 2px;
+      margin-top: 14px;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    body.auto-tour .auto-progress-wrap {
+      opacity: 1;
+    }
+    #auto-progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-terracotta), var(--accent-gold));
+      transition: width 0.1s linear;
+    }
+
+    /* Keyboard Legend */
+    .kbd-legend {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-pill);
+      padding: 9px 16px;
+      font-size: 11px;
+      color: var(--text-muted);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+    .kbd-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .kbd-item kbd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    @media (max-width: 900px) {
+      .kbd-legend { display: none; }
+      .brand-loc { display: none; }
+      .slide-card {
+        bottom: 78px;
+        padding: 18px 20px 16px;
+      }
+      .card-title { font-size: 24px; }
+      .card-body { font-size: 12.5px; margin-bottom: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loader">
+    <div class="loader-arch"></div>
+    <div class="loader-title">Puerta de Atocha</div>
+    <div class="loader-sub">Constructing 1892 Iron Vault &amp; AVE Complex…</div>
+  </div>
+
+  <!-- Three.js Canvas Mount -->
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <!-- 3D World-Space Callout Pins -->
+  <div id="pins-layer"></div>
+
+  <!-- Top Header Controls -->
+  <header class="top-bar">
+    <div class="brand-badge">
+      <div class="brand-mark"></div>
+      <div class="brand-text">
+        <span class="brand-name">Madrid Puerta de Atocha</span>
+        <span class="brand-loc">40.4065° N, 3.6906° W · Architectural Deep Dive</span>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <!-- Lighting Override -->
+      <div class="hud-pill-group" role="group" aria-label="Lighting Mode">
+        <button class="hud-btn active" data-light="auto" title="Dynamic per-slide lighting">Auto Light</button>
+        <button class="hud-btn" data-light="daylight" title="Crisp architectural daylight">Day</button>
+        <button class="hud-btn" data-light="golden" title="Madrid golden hour">Golden</button>
+        <button class="hud-btn" data-light="twilight" title="Evening twilight & lamps">Night</button>
+      </div>
+
+      <!-- Mode Controls -->
+      <div class="hud-pill-group">
+        <button class="hud-btn" id="btn-autotour" title="Toggle Auto-Tour (P)">
+          <svg id="icon-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          <svg id="icon-pause" viewBox="0 0 24 24" style="display:none;"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          <span id="lbl-autotour">Auto-Tour</span>
+        </button>
+        <button class="hud-btn" id="btn-orbit" title="Toggle Free 3D Orbit (O)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><ellipse cx="12" cy="12" rx="9" ry="3.5"></ellipse><path d="M12 3v18"></path></svg>
+          <span>Orbit</span>
+          <span class="hud-kbd">O</span>
+        </button>
+        <button class="hud-btn" id="btn-cinema" title="Hide UI for Cinema Mode (C)">
+          <svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg>
+          <span>Cinema</span>
+          <span class="hud-kbd">C</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Cinema Mode Exit Button -->
+  <button id="cinema-exit" title="Exit Cinema Mode (C)">
+    <span>Exit Cinema Mode</span>
+    <span class="hud-kbd">C</span>
+  </button>
+
+  <!-- Free Orbit Indicator -->
+  <div id="orbit-hint">
+    <span>Free 3D Orbit Active — Drag to rotate · Scroll to zoom · Right-drag to pan · Press <strong>O</strong> to return</span>
+  </div>
+
+  <!-- Editorial Slide Card -->
+  <aside class="slide-card" id="slide-card">
+    <div class="card-inner">
+      <div class="card-meta">
+        <span class="chapter-tag" id="card-chapter">CHAPTER 01 / 08</span>
+        <span class="era-badge" id="card-era">1851</span>
+      </div>
+      <h1 class="card-title" id="card-title">Estación de Mediodía</h1>
+      <div class="card-subtitle" id="card-subtitle">Madrid's First Railway Gateway</div>
+      <p class="card-body" id="card-body"></p>
+      <div class="specs-grid" id="card-specs"></div>
+    </div>
+    <div class="auto-progress-wrap">
+      <div id="auto-progress-bar"></div>
+    </div>
+  </aside>
+
+  <!-- Bottom Navigation Dock -->
+  <nav class="bottom-dock" aria-label="Slide Navigation">
+    <div class="nav-controls">
+      <button class="nav-arrow" id="btn-prev" title="Previous Slide (Left Arrow)" aria-label="Previous Slide">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <div class="dots-track" id="dots-track"></div>
+      <span class="slide-counter" id="slide-counter">01 / 08</span>
+      <button class="nav-arrow" id="btn-next" title="Next Slide (Right Arrow / Space)" aria-label="Next Slide">
+        <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+    </div>
+
+    <div class="kbd-legend">
+      <span class="kbd-item"><kbd>←</kbd><kbd>→</kbd> Navigate</span>
+      <span class="kbd-item"><kbd>1</kbd>–<kbd>8</kbd> Chapters</span>
+      <span class="kbd-item"><kbd>O</kbd> Free Orbit</span>
+      <span class="kbd-item"><kbd>C</kbd> Cinema</span>
+      <span class="kbd-item"><kbd>P</kbd> Auto-Tour</span>
+    </div>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 1. SLIDE CONTENT & CHOREOGRAPHY (8-Slide Historical & Engineering Deep Dive)
+    // =========================================================================
+    const SLIDES = [
+      {
+        chapter: 'CHAPTER 01 / 08',
+        era: '1851 Origins',
+        title: 'Estación de Mediodía',
+        subtitle: "Madrid's First Railway Gateway",
+        body: 'Inaugurated on 9 February 1851 by Queen Isabel II as a modest wooden terminus for the Madrid–Aranjuez line, the original Estación de Mediodía anchored the southern edge of the city. After a fire destroyed the timber shed, engineers conceived an iron-and-glass monument worthy of a European capital.',
+        specs: [
+          { val: '1851', lbl: 'First Inauguration' },
+          { val: '48 km', lbl: 'Madrid–Aranjuez' },
+          { val: '115M+', lbl: 'Annual Visitors' }
+        ],
+        lighting: 'morning',
+        camPos: [-64, 34, -76],
+        camTarget: [-4, 9, 6],
+        trussHighlight: false,
+        cutaway: false,
+        pins: [
+          { pos: [0, 23.5, -46], title: '1892 Historic Headhouse', sub: 'Plaza del Emperador Carlos V' },
+          { pos: [27, 25, -4], title: 'Moneo Clock Tower', sub: '1992 Modernist Campanile' },
+          { pos: [0, 12, 62], title: 'AVE High-Speed Hall', sub: '15 Terminal Tracks' }
+        ]
+      },
+      {
+        chapter: 'CHAPTER 02 / 08',
+        era: '1892 Facade',
+        title: 'Grand Brick & Iron Portal',
+        subtitle: 'Neoclassical Masonry Meets Industrial Glass',
+        body: 'Completed in 1892, the front facade pairs warm Madrid terracotta brick and Colmenar limestone pavilions with a soaring glazed wrought-iron tympanum. Crowned by an allegorical pediment and the iconic illuminated station clock, it frames the transition from city boulevard to industrial cathedral.',
+        specs: [
+          { val: '1888–92', lbl: 'Construction Era' },
+          { val: '27 m', lbl: 'Portal Crest Height' },
+          { val: 'Brick & Iron', lbl: 'Signature Materiality' }
+        ],
+        lighting: 'morning',
+        camPos: [-12, 13.5, -84],
+        camTarget: [-3, 13.5, -46],
+        trussHighlight: false,
+        cutaway: false,
+        pins: [
+          { pos: [0, 26.8, -46.8], title: 'Historic Pediment Clock', sub: 'Live Animated Hands' },
+          { pos: [2, 14.5, -46.2], title: 'Glazed Tympanum Arch', sub: 'Radial Wrought-Iron Mullions' },
+          { pos: [19.5, 16.5, -46.2], title: 'East Brick Pavilion', sub: 'Neoclassical Masonry Anchor' }
+        ]
+      },
+      {
+        chapter: 'CHAPTER 03 / 08',
+        era: 'Structural Engineering',
+        title: "Alberto de Palacio's Iron Vault",
+        subtitle: 'Hinged De Dion Wrought-Iron Trusses',
+        body: 'Designed by Alberto de Palacio in collaboration with Gustave Eiffel’s workshop and fabricated in Belgium, the 152-meter train shed spans 48.76 meters without a single interior column. Its distinctive inverted-hull arches channel wind and roof loads directly into ground-level hinge pins.',
+        specs: [
+          { val: '152 m', lbl: 'Vault Length' },
+          { val: '48.76 m', lbl: 'Clear Arch Span' },
+          { val: '27 m', lbl: 'Crown Elevation' }
+        ],
+        lighting: 'daylight',
+        camPos: [0, 11.2, -40.5],
+        camTarget: [0, 14.0, -4],
+        trussHighlight: true,
+        cutaway: false,
+        pins: [
+          { pos: [0, 22.8, -18], title: 'Ridge Skylight Monitor', sub: 'Natural Ventilation & Daylight' },
+          { pos: [-11.5, 17.5, -18], title: 'De Dion Lattice Truss', sub: 'Column-Free Parabolic Profile' },
+          { pos: [15.8, 9.2, -20], title: 'Pinned Arch Haunch', sub: 'Thermal Expansion Articulation' }
+        ]
+      },
+      {
+        chapter: 'CHAPTER 04 / 08',
+        era: '1992 Expansion',
+        title: 'Rafael Moneo’s Transformation',
+        subtitle: 'Pritzker-Winning Urban Integration',
+        body: 'To prepare Madrid for Spain’s first high-speed AVE line in 1992, architect Rafael Moneo preserved the 1892 shed as a grand civic lobby and extended the complex southward. His signature red-brick cylindrical rotunda, square campanile, and hypostyle "umbrella" canopy unify historic and modern rail.',
+        specs: [
+          { val: '1985–92', lbl: 'Moneo Intervention' },
+          { val: 'Rotunda', lbl: 'Cylindrical Interchange' },
+          { val: 'Hypostyle', lbl: 'Umbrella Roof Grid' }
+        ],
+        lighting: 'daylight',
+        camPos: [64, 28, -22],
+        camTarget: [12, 11, 18],
+        trussHighlight: false,
+        cutaway: false,
+        pins: [
+          { pos: [27, 16.5, 16], title: 'Brick Cylindrical Rotunda', sub: 'Suburban & Metro Interchange' },
+          { pos: [27, 23.0, -4], title: 'Campanile Clock Tower', sub: 'Brick & Limestone Landmark' },
+          { pos: [4, 11.5, 48], title: 'Umbrella Hypostyle Canopy', sub: 'Modular Skylight Columns' }
+        ]
+      },
+      {
+        chapter: 'CHAPTER 05 / 08',
+        era: 'Living Conservatory',
+        title: 'The Tropical Botanical Ecosystem',
+        subtitle: '4,000 m² Indoor Rainforest Beneath Iron & Glass',
+        body: 'When tracks moved to the new terminal, Moneo transformed the historic train shed into a lush indoor botanical garden. Over 7,000 tropical plants across 260 species—towering royal palms, philodendrons, and ferns—thrive in a climate-controlled 22–24 °C microclimate alongside its famous pond.',
+        specs: [
+          { val: '4,000 m²', lbl: 'Garden Footprint' },
+          { val: '7,000+', lbl: 'Tropical Plants' },
+          { val: '260+', lbl: 'Botanical Species' }
+        ],
+        lighting: 'golden',
+        camPos: [0.6, 4.8, -25.5],
+        camTarget: [1.2, 4.4, -10],
+        trussHighlight: false,
+        cutaway: false,
+        pins: [
+          { pos: [7.2, 12.2, -14], title: 'Roystonea Royal Palms', sub: 'Reaching Toward the Glass Vault' },
+          { pos: [0.6, 1.3, -12.2], title: 'Botanical Reflecting Pond', sub: 'Humidity & Microclimate Anchor' },
+          { pos: [14.8, 6.6, -12], title: 'Upper Gallery Overlook', sub: 'Historic Arcade Promenades' }
+        ]
+      },
+      {
+        chapter: 'CHAPTER 06 / 08',
+        era: 'High-Speed Rail',
+        title: 'AVE Terminal & Radial Network',
+        subtitle: '310 km/h Connections Across Spain',
+        body: 'Beyond the travertine concourse lies the beating heart of Europe’s longest high-speed rail network. Beneath Moneo’s coffered umbrella skylights, sleek aerodynamic AVE and Avlo trainsets glide smoothly into ballasted bays linking Madrid to Barcelona, Seville, Málaga, and Valencia.',
+        specs: [
+          { val: '310 km/h', lbl: 'AVE Cruise Speed' },
+          { val: '1,435 mm', lbl: 'UIC Standard Gauge' },
+          { val: '25 kV AC', lbl: 'Catenary Overhead' }
+        ],
+        lighting: 'golden',
+        camPos: [-11.5, 5.8, 93],
+        camTarget: [1.5, 3.2, 52],
+        trussHighlight: false,
+        cutaway: false,
+        pins: [
+          { pos: [-6.8, 4.4, 58], title: 'AVE High-Speed Trainset', sub: 'Aerodynamic Renfe Class 103' },
+          { pos: [6.8, 4.4, 66], title: 'Southbound Departure', sub: 'Madrid → Sevilla / Málaga' },
+          { pos: [0, 10.6, 60], title: 'Coffered Skylight Bays', sub: 'Daylit Platform Concourse' }
+        ]
+      },
+      {
+        chapter: 'CHAPTER 07 / 08',
+        era: 'Civic Operations',
+        title: 'Living Station Engineering',
+        subtitle: 'Concourse Flows, Galleries & Live Telemetry',
+        body: 'More than a monument, Puerta de Atocha operates as a multi-level transit machine. Elevated walkways, glass curtain walls, real-time LED departure boards, and separated arrival/departure decks orchestrate hundreds of thousands of daily journeys seamlessly between garden and platforms.',
+        specs: [
+          { val: '3 Levels', lbl: 'Vertical Circulation' },
+          { val: '400+ / day', lbl: 'High-Speed Movements' },
+          { val: 'Real-Time', lbl: 'LED Gate Telemetry' }
+        ],
+        lighting: 'twilight',
+        camPos: [-4.5, 5.4, 11.2],
+        camTarget: [0.5, 5.1, 25],
+        trussHighlight: false,
+        cutaway: false,
+        pins: [
+          { pos: [0, 9.8, 23.5], title: 'Live LED Departure Board', sub: 'Cycling AVE & Avlo Gates' },
+          { pos: [9.5, 4.8, 24.5], title: 'Concourse Gate Threshold', sub: 'Boarding Access Deck' },
+          { pos: [-2.2, 1.8, 22], title: 'Passenger Concourse', sub: 'High-Capacity Circulation' }
+        ]
+      },
+      {
+        chapter: 'CHAPTER 08 / 08',
+        era: 'Future Vision',
+        title: 'Atocha Pasante & Twilight Finale',
+        subtitle: 'Subterranean Through-Station Linking Chamartín',
+        body: 'Beneath the historic terminus, the new Atocha Pasante underground through-station transforms Madrid’s rail network from a dead-end hub into a continuous north-south corridor. Twin deep-bore tunnels connect Puerta de Atocha directly to Madrid-Chamartín, unifying Spain’s high-speed lines.',
+        specs: [
+          { val: '7.3 km', lbl: 'Atocha–Chamartín Tunnel' },
+          { val: '4 Tracks', lbl: 'Subterranean Through-Bays' },
+          { val: 'North–South', lbl: 'Unified Spain Corridor' }
+        ],
+        lighting: 'twilight',
+        camPos: [-56, 25, 60],
+        camTarget: [0, -2, 14],
+        trussHighlight: false,
+        cutaway: true,
+        pins: [
+          { pos: [-6, -8.8, 22], title: 'Atocha Pasante Cavern', sub: 'Subterranean Through-Station', cyan: true },
+          { pos: [6, -9.8, -14], title: 'Northbound Bore → Chamartín', sub: 'Deep High-Speed Link', cyan: true },
+          { pos: [0, 14, -16], title: '1892 Illuminated Vault', sub: 'Heritage Above Future Rail' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. LIGHTING PRESETS
+    // =========================================================================
+    const LIGHTING_PRESETS = {
+      morning: {
+        skyTop: new THREE.Color('#275b96'),
+        skyMid: new THREE.Color('#7eb0d9'),
+        skyHorizon: new THREE.Color('#f6d7b8'),
+        fogColor: new THREE.Color('#e9d2bd'),
+        fogDensity: 0.0022,
+        sunColor: new THREE.Color('#fff0d6'),
+        sunIntensity: 2.8,
+        sunPos: new THREE.Vector3(-68, 44, -64),
+        hemiSky: new THREE.Color('#9ec4e8'),
+        hemiGround: new THREE.Color('#8c6d56'),
+        hemiIntensity: 1.05,
+        lampIntensity: 0.15,
+        windowGlow: 0.12,
+        shaftOpacity: 0.14,
+        bloomStrength: 0.24,
+        starOpacity: 0.0,
+        exposure: 1.08
+      },
+      daylight: {
+        skyTop: new THREE.Color('#1f5da8'),
+        skyMid: new THREE.Color('#6ba6dc'),
+        skyHorizon: new THREE.Color('#dce9f4'),
+        fogColor: new THREE.Color('#d2e0ec'),
+        fogDensity: 0.0018,
+        sunColor: new THREE.Color('#fffcf2'),
+        sunIntensity: 3.1,
+        sunPos: new THREE.Vector3(46, 78, -32),
+        hemiSky: new THREE.Color('#bcd8f4'),
+        hemiGround: new THREE.Color('#8a7e72'),
+        hemiIntensity: 1.25,
+        lampIntensity: 0.05,
+        windowGlow: 0.06,
+        shaftOpacity: 0.11,
+        bloomStrength: 0.18,
+        starOpacity: 0.0,
+        exposure: 1.04
+      },
+      golden: {
+        skyTop: new THREE.Color('#25365e'),
+        skyMid: new THREE.Color('#c86d51'),
+        skyHorizon: new THREE.Color('#ffba73'),
+        fogColor: new THREE.Color('#e8a36c'),
+        fogDensity: 0.0027,
+        sunColor: new THREE.Color('#ffae5c'),
+        sunIntensity: 3.4,
+        sunPos: new THREE.Vector3(-82, 23, -18),
+        hemiSky: new THREE.Color('#f7b57c'),
+        hemiGround: new THREE.Color('#5c4134'),
+        hemiIntensity: 0.92,
+        lampIntensity: 0.65,
+        windowGlow: 0.55,
+        shaftOpacity: 0.26,
+        bloomStrength: 0.36,
+        starOpacity: 0.08,
+        exposure: 1.12
+      },
+      twilight: {
+        skyTop: new THREE.Color('#070c1b'),
+        skyMid: new THREE.Color('#14203d'),
+        skyHorizon: new THREE.Color('#3c2d4a'),
+        fogColor: new THREE.Color('#141c30'),
+        fogDensity: 0.0031,
+        sunColor: new THREE.Color('#87a6e0'),
+        sunIntensity: 0.65,
+        sunPos: new THREE.Vector3(-55, 28, 45),
+        hemiSky: new THREE.Color('#304673'),
+        hemiGround: new THREE.Color('#1c1720'),
+        hemiIntensity: 0.55,
+        lampIntensity: 2.3,
+        windowGlow: 1.55,
+        shaftOpacity: 0.04,
+        bloomStrength: 0.52,
+        starOpacity: 0.85,
+        exposure: 1.16
+      }
+    };
+
+    // =========================================================================
+    // 3. PROCEDURAL TEXTURES (Brick, Limestone, Frieze, Clock, Live LED Board)
+    // =========================================================================
+    function createBrickTextures() {
+      const w = 512, h = 512;
+      const cColor = document.createElement('canvas');
+      cColor.width = w; cColor.height = h;
+      const ctx = cColor.getContext('2d');
+
+      const cBump = document.createElement('canvas');
+      cBump.width = w; cBump.height = h;
+      const bCtx = cBump.getContext('2d');
+
+      // Mortar base
+      ctx.fillStyle = '#c8b8a4';
+      ctx.fillRect(0, 0, w, h);
+      bCtx.fillStyle = '#404040';
+      bCtx.fillRect(0, 0, w, h);
+
+      const rows = 16;
+      const cols = 8;
+      const rowH = h / rows;
+      const colW = w / cols;
+      const mortar = 3;
+
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (colW * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const x = c * colW + offset + mortar * 0.5;
+          const y = r * rowH + mortar * 0.5;
+          const bw = colW - mortar;
+          const bh = rowH - mortar;
+
+          const shade = (Math.sin(r * 12.7 + c * 31.3) * 0.5 + 0.5);
+          const red = Math.floor(154 + shade * 38);
+          const grn = Math.floor(72 + shade * 24);
+          const blu = Math.floor(54 + shade * 18);
+
+          ctx.fillStyle = `rgb(${red},${grn},${blu})`;
+          ctx.fillRect(x, y, bw, bh);
+
+          // Subtle brick grain
+          ctx.fillStyle = `rgba(30,12,8,${0.06 + (1 - shade) * 0.08})`;
+          ctx.fillRect(x, y + bh * 0.72, bw, bh * 0.28);
+
+          const bVal = Math.floor(185 + shade * 45);
+          bCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+          bCtx.fillRect(x, y, bw, bh);
+        }
+      }
+
+      const map = new THREE.CanvasTexture(cColor);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 8;
+
+      const bumpMap = new THREE.CanvasTexture(cBump);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      return { map, bumpMap };
+    }
+
+    function createPlazaTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#c8c0b4';
+      ctx.fillRect(0, 0, size, size);
+
+      const grid = 8;
+      const step = size / grid;
+      for (let y = 0; y < grid; y++) {
+        for (let x = 0; x < grid; x++) {
+          const v = 188 + Math.floor(((Math.sin(x * 7.1 + y * 13.7) * 0.5 + 0.5) - 0.5) * 18);
+          ctx.fillStyle = `rgb(${v + 4},${v},${v - 8})`;
+          ctx.fillRect(x * step + 1, y * step + 1, step - 2, step - 2);
+        }
+      }
+      ctx.strokeStyle = 'rgba(90, 82, 74, 0.28)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= grid; i++) {
+        ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(size, i * step); ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(22, 26);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createClockTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2, cy = size / 2, r = size * 0.45;
+
+      // Ivory dial
+      const grad = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      grad.addColorStop(0, '#fffcf2');
+      grad.addColorStop(0.85, '#f4ebd7');
+      grad.addColorStop(1, '#d8c5a0');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner & outer bronze rings
+      ctx.strokeStyle = '#3b2e1e';
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(cx, cy, r - 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+
+      // Minute ticks
+      for (let i = 0; i < 60; i++) {
+        const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+        const inner = i % 5 === 0 ? r * 0.86 : r * 0.91;
+        ctx.strokeStyle = '#2b241c';
+        ctx.lineWidth = i % 5 === 0 ? 5 : 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * (r * 0.96), cy + Math.sin(a) * (r * 0.96));
+        ctx.stroke();
+      }
+
+      // Roman numerals
+      const numerals = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+      ctx.fillStyle = '#231c14';
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      numerals.forEach((num, idx) => {
+        const a = (idx / 12) * Math.PI * 2 - Math.PI / 2;
+        const nr = r * 0.79;
+        ctx.fillText(num, cx + Math.cos(a) * nr, cy + Math.sin(a) * nr);
+      });
+
+      ctx.fillStyle = '#6c5432';
+      ctx.font = '600 18px Georgia, serif';
+      ctx.fillText('ATOCHA · 1892', cx, cy + r * 0.34);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createFriezeTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#2a3734';
+      ctx.fillRect(0, 0, 1024, 128);
+      ctx.strokeStyle = '#d4a65e';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(8, 8, 1008, 112);
+
+      ctx.fillStyle = '#f2d399';
+      ctx.font = '600 44px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MADRID · PUERTA DE ATOCHA · 1892', 512, 66);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createDustTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64; canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255, 245, 215, 1)');
+      g.addColorStop(0.4, 'rgba(255, 232, 180, 0.55)');
+      g.addColorStop(1, 'rgba(255, 220, 150, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSunShaftTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      // Feathered horizontal beam fading cleanly on all 4 sides
+      const gx = ctx.createLinearGradient(0, 0, 256, 0);
+      gx.addColorStop(0, 'rgba(255, 224, 160, 0)');
+      gx.addColorStop(0.28, 'rgba(255, 224, 160, 0.55)');
+      gx.addColorStop(0.5, 'rgba(255, 236, 188, 0.95)');
+      gx.addColorStop(0.72, 'rgba(255, 224, 160, 0.55)');
+      gx.addColorStop(1, 'rgba(255, 224, 160, 0)');
+      ctx.fillStyle = gx;
+      ctx.fillRect(0, 0, 256, 256);
+
+      ctx.globalCompositeOperation = 'destination-in';
+      const gy = ctx.createLinearGradient(0, 0, 0, 256);
+      gy.addColorStop(0, 'rgba(255,255,255,0)');
+      gy.addColorStop(0.18, 'rgba(255,255,255,0.9)');
+      gy.addColorStop(0.65, 'rgba(255,255,255,0.45)');
+      gy.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gy;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Live cycling LED Departure Board Controller
+    function createDepartureBoardSystem() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024; canvas.height = 384;
+      const ctx = canvas.getContext('2d');
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+
+      const pages = [
+        [
+          { train: 'AVE 03092', dest: 'BARCELONA SANTS', time: '09:30', track: '02', status: 'EMBARCANDO', col: '#67e89b' },
+          { train: 'AVE 02090', dest: 'SEVILLA SANTA JUSTA', time: '09:45', track: '04', status: 'A TIEMPO', col: '#f5c469' },
+          { train: 'AVE 02104', dest: 'MÁLAGA M. ZAMBRANO', time: '10:00', track: '05', status: 'A TIEMPO', col: '#f5c469' },
+          { train: 'AVE 05102', dest: 'VALENCIA J. SOROLLA', time: '10:15', track: '01', status: 'EMBARCANDO', col: '#67e89b' },
+          { train: 'AVLO 06309', dest: 'ZARAGOZA DELICIAS', time: '10:25', track: '03', status: 'A TIEMPO', col: '#67d7e8' }
+        ],
+        [
+          { train: 'AVE 03102', dest: 'BARCELONA SANTS', time: '10:30', track: '02', status: 'A TIEMPO', col: '#f5c469' },
+          { train: 'AVE 02110', dest: 'CÓRDOBA CENTRAL', time: '10:40', track: '04', status: 'EMBARCANDO', col: '#67e89b' },
+          { train: 'AVE 05114', dest: 'ALICANTE TERMINAL', time: '10:55', track: '06', status: 'A TIEMPO', col: '#f5c469' },
+          { train: 'AVE 02124', dest: 'GRANADA', time: '11:10', track: '01', status: 'A TIEMPO', col: '#f5c469' },
+          { train: 'PASANTE 01', dest: 'MADRID CHAMARTÍN', time: '11:15', track: 'T1', status: 'TÚNEL SUR', col: '#67d7e8' }
+        ]
+      ];
+
+      let pageIdx = 0;
+      let blink = true;
+
+      function redraw() {
+        ctx.fillStyle = '#090d14';
+        ctx.fillRect(0, 0, 1024, 384);
+
+        // Header bar
+        ctx.fillStyle = '#7c1a6e';
+        ctx.fillRect(0, 0, 1024, 58);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('SALIDAS · ALTA VELOCIDAD · PUERTA DE ATOCHA', 28, 38);
+
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        ctx.font = 'bold 26px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#f5d487';
+        ctx.fillText(`${hh}${blink ? ':' : ' '}${mm}`, 996, 38);
+
+        // Column headers
+        ctx.fillStyle = 'rgba(255,255,255,0.48)';
+        ctx.font = '600 18px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('TREN', 28, 92);
+        ctx.fillText('DESTINO', 210, 92);
+        ctx.fillText('HORA', 630, 92);
+        ctx.fillText('VÍA', 742, 92);
+        ctx.fillText('ESTADO', 822, 92);
+
+        const rows = pages[pageIdx];
+        rows.forEach((row, i) => {
+          const y = 142 + i * 50;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.015)';
+          ctx.fillRect(16, y - 32, 992, 42);
+
+          ctx.font = '600 22px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#d8b4f8';
+          ctx.fillText(row.train, 28, y);
+
+          ctx.fillStyle = '#f8f5ee';
+          ctx.font = '600 23px "Inter", sans-serif';
+          ctx.fillText(row.dest, 210, y);
+
+          ctx.font = '600 22px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#f5c469';
+          ctx.fillText(row.time, 630, y);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(row.track, 748, y);
+
+          ctx.fillStyle = row.col;
+          ctx.font = '600 19px "JetBrains Mono", monospace';
+          ctx.fillText(row.status, 822, y);
+        });
+
+        // Subtle scanlines
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        for (let sy = 0; sy < 384; sy += 4) {
+          ctx.fillRect(0, sy, 1024, 1);
+        }
+
+        texture.needsUpdate = true;
+      }
+
+      redraw();
+      return {
+        texture,
+        tick(elapsed) {
+          const nextBlink = Math.floor(elapsed * 2) % 2 === 0;
+          const nextPage = Math.floor(elapsed / 6) % pages.length;
+          if (nextBlink !== blink || nextPage !== pageIdx) {
+            blink = nextBlink;
+            pageIdx = nextPage;
+            redraw();
+          }
+        }
+      };
+    }
+
+    // =========================================================================
+    // 4. SCENE, RENDERER, POST-PROCESSING & SKY DOME
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2('#e9d2bd', 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 520);
+    camera.position.set(-56, 32, -74);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    // Post-processing with subtle architectural bloom
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.26, // strength
+      0.48, // radius
+      0.86  // threshold
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // OrbitControls (only enabled in Free Orbit mode)
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.06;
+    orbit.maxPolarAngle = Math.PI * 0.54;
+    orbit.minDistance = 8;
+    orbit.maxDistance = 175;
+    orbit.target.set(4, 9, 4);
+    orbit.enabled = false;
+
+    // Sky Dome Shader
+    const skyUniforms = {
+      uTopColor: { value: LIGHTING_PRESETS.morning.skyTop.clone() },
+      uMidColor: { value: LIGHTING_PRESETS.morning.skyMid.clone() },
+      uHorizonColor: { value: LIGHTING_PRESETS.morning.skyHorizon.clone() },
+      uSunDir: { value: LIGHTING_PRESETS.morning.sunPos.clone().normalize() },
+      uSunColor: { value: LIGHTING_PRESETS.morning.sunColor.clone() },
+      uStarOpacity: { value: 0.0 }
+    };
+    const skyGeo = new THREE.SphereGeometry(280, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uStarOpacity;
+        varying vec3 vWorldPos;
+
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = clamp(dir.y, 0.0, 1.0);
+          vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+          col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
+
+          // Sun disc & atmospheric halo
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sunDot, 22.0) * 0.38;
+          col += uSunColor * pow(sunDot, 240.0) * 1.15;
+
+          // Subtle stars at twilight
+          if (uStarOpacity > 0.01 && h > 0.08) {
+            vec3 cell = floor(dir * 165.0);
+            float n = hash(cell);
+            if (n > 0.994) {
+              float tw = (n - 0.994) / 0.006;
+              col += vec3(0.88, 0.92, 1.0) * tw * uStarOpacity * smoothstep(0.08, 0.35, h);
+            }
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyDome);
+
+    // =========================================================================
+    // 5. LIGHTS
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight('#9ec4e8', '#8c6d56', 1.05);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff0d6', 2.8);
+    sunLight.position.copy(LIGHTING_PRESETS.morning.sunPos);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 240;
+    sunLight.shadow.camera.left = -88;
+    sunLight.shadow.camera.right = 88;
+    sunLight.shadow.camera.top = 95;
+    sunLight.shadow.camera.bottom = -95;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Soft interior architectural fill lights (warm station lamps)
+    const interiorLights = [];
+    const lampPositions = [
+      [0, 15, -30], [0, 15, -10], [0, 15, 8],
+      [0, 11, 24], [0, 9.5, 48], [0, 9.5, 76],
+      [27, 11, 16]
+    ];
+    lampPositions.forEach(([x, y, z]) => {
+      const pl = new THREE.PointLight('#ffcb85', 18, 48, 1.5);
+      pl.position.set(x, y, z);
+      scene.add(pl);
+      interiorLights.push(pl);
+    });
+
+    // =========================================================================
+    // 6. SHARED PBR MATERIALS
+    // =========================================================================
+    const brickTex = createBrickTextures();
+    brickTex.map.repeat.set(3, 2);
+    brickTex.bumpMap.repeat.set(3, 2);
+
+    const plazaTex = createPlazaTexture();
+    const clockTex = createClockTexture();
+    const friezeTex = createFriezeTexture();
+    const boardSystem = createDepartureBoardSystem();
+
+    const matBrick = new THREE.MeshStandardMaterial({
+      map: brickTex.map,
+      bumpMap: brickTex.bumpMap,
+      bumpScale: 0.14,
+      roughness: 0.84,
+      metalness: 0.04
+    });
+
+    const matBrickRotunda = matBrick.clone();
+    matBrickRotunda.map = brickTex.map.clone();
+    matBrickRotunda.map.repeat.set(7, 2.5);
+    matBrickRotunda.map.needsUpdate = true;
+    matBrickRotunda.bumpMap = brickTex.bumpMap.clone();
+    matBrickRotunda.bumpMap.repeat.set(7, 2.5);
+    matBrickRotunda.bumpMap.needsUpdate = true;
+
+    const matStone = new THREE.MeshStandardMaterial({
+      color: '#dfd5c5',
+      roughness: 0.72,
+      metalness: 0.05
+    });
+
+    const matTravertine = new THREE.MeshStandardMaterial({
+      color: '#e8dfd1',
+      roughness: 0.42,
+      metalness: 0.06
+    });
+
+    const matIron = new THREE.MeshStandardMaterial({
+      color: '#2c3d3a',
+      roughness: 0.42,
+      metalness: 0.78
+    });
+
+    const matDarkSteel = new THREE.MeshStandardMaterial({
+      color: '#242b33',
+      roughness: 0.38,
+      metalness: 0.82
+    });
+
+    const matZincRoof = new THREE.MeshStandardMaterial({
+      color: '#4a565e',
+      roughness: 0.5,
+      metalness: 0.55
+    });
+
+    const matGlassVault = new THREE.MeshPhysicalMaterial({
+      color: '#c9e4ef',
+      roughness: 0.14,
+      metalness: 0.08,
+      transmission: 0.52,
+      transparent: true,
+      opacity: 0.46,
+      side: THREE.DoubleSide
+    });
+
+    const matWindowGlow = new THREE.MeshStandardMaterial({
+      color: '#ffdcb0',
+      emissive: new THREE.Color('#ffbe70'),
+      emissiveIntensity: 0.35,
+      roughness: 0.2,
+      metalness: 0.1
+    });
+
+    const matLampBulb = new THREE.MeshStandardMaterial({
+      color: '#fff6e0',
+      emissive: new THREE.Color('#ffd38a'),
+      emissiveIntensity: 1.4,
+      roughness: 0.2
+    });
+
+    const matWhiteArch = new THREE.MeshStandardMaterial({
+      color: '#f0ece4',
+      roughness: 0.46,
+      metalness: 0.1
+    });
+
+    const matGold = new THREE.MeshStandardMaterial({
+      color: '#dfb263',
+      roughness: 0.3,
+      metalness: 0.86
+    });
+
+    // Cutaway-capable ground materials (turn translucent on Slide 8!)
+    const cutawayMaterials = [];
+    function makeCutawayMat(params) {
+      const m = new THREE.MeshStandardMaterial({ ...params, transparent: true, opacity: 1.0 });
+      cutawayMaterials.push(m);
+      return m;
+    }
+
+    const matPlaza = makeCutawayMat({
+      map: plazaTex,
+      roughness: 0.82,
+      metalness: 0.05
+    });
+
+    const matPlatformSlab = makeCutawayMat({
+      color: '#cbc4b9',
+      roughness: 0.65,
+      metalness: 0.06
+    });
+
+    const matBallast = makeCutawayMat({
+      color: '#524f4c',
+      roughness: 0.95,
+      metalness: 0.02
+    });
+
+    const matConcourseFloor = makeCutawayMat({
+      color: '#e5ddd0',
+      roughness: 0.35,
+      metalness: 0.08
+    });
+
+    // =========================================================================
+    // 7. GROUND PLAZA & CONTEXTUAL MADRID URBAN FABRIC
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // Main plaza deck
+    const plazaGeo = new THREE.BoxGeometry(240, 0.8, 250);
+    const plazaMesh = new THREE.Mesh(plazaGeo, matPlaza);
+    plazaMesh.position.set(0, -0.45, 22);
+    plazaMesh.receiveShadow = true;
+    worldGroup.add(plazaMesh);
+
+    // Subtle Madrid avenue curbs & contextual perimeter buildings (far background framing)
+    const matContextBldg = new THREE.MeshStandardMaterial({
+      color: '#d8cbb8',
+      roughness: 0.88,
+      metalness: 0.02
+    });
+    const matContextRoof = new THREE.MeshStandardMaterial({
+      color: '#a3644c',
+      roughness: 0.85
+    });
+
+    const contextBlocks = [
+      [-64, 11, -36, 20, 22, 34],
+      [-68, 12, 12, 22, 24, 40],
+      [-64, 10, 60, 18, 20, 38],
+      [66, 13, -34, 22, 26, 36],
+      [72, 11, 24, 24, 22, 42],
+      [68, 12, 74, 20, 24, 34],
+      [-48, 13, -96, 34, 26, 18],
+      [44, 14, -96, 36, 28, 18]
+    ];
+    contextBlocks.forEach(([x, y, z, w, h, d]) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matContextBldg);
+      b.position.set(x, y, z);
+      b.receiveShadow = true;
+      b.castShadow = true;
+      worldGroup.add(b);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 1.0, d + 0.6), matContextRoof);
+      cap.position.set(x, h + 0.5, z);
+      worldGroup.add(cap);
+    });
+
+    // Paseo avenue trees on the front Plaza del Emperador Carlos V
+    const matTreeTrunk = new THREE.MeshStandardMaterial({ color: '#5c4738', roughness: 0.9 });
+    const matStreetFoliage = new THREE.MeshStandardMaterial({ color: '#4d7348', roughness: 0.82 });
+    const plazaTreeCoords = [
+      [-28, -56], [-22, -62], [-34, -64],
+      [24, -56], [30, -62], [38, -54],
+      [-28, -32], [-28, -14], [-28, 4]
+    ];
+    plazaTreeCoords.forEach(([tx, tz], ti) => {
+      const g = new THREE.Group();
+      g.position.set(tx, 0, tz);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 3.8, 8), matTreeTrunk);
+      tr.position.y = 1.9;
+      tr.castShadow = true;
+      g.add(tr);
+      const lobes = [
+        [0, 4.9, 0, 1.85],
+        [-1.05, 4.3, 0.5, 1.35],
+        [1.0, 4.4, -0.45, 1.3],
+        [0.15, 5.6, 0.65, 1.2]
+      ];
+      lobes.forEach(([lx, ly, lz, lr]) => {
+        const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(lr, 1), matStreetFoliage);
+        cr.position.set(lx, ly, lz);
+        cr.rotation.y = ti * 0.9;
+        cr.scale.set(1.05, 0.82, 1.05);
+        cr.castShadow = true;
+        g.add(cr);
+      });
+      worldGroup.add(g);
+    });
+
+    // =========================================================================
+    // 8. 1892 HISTORIC TRAIN SHED (ALBERTO DE PALACIO)
+    // =========================================================================
+    // Helper: Inverted-hull pointed/parabolic Atocha arch profile
+    // x from -18 to +18, springing at y = 2.2, crown at y = 22.8
+    function getArchPoint(t, radiusOffset = 0) {
+      // t in [0, 1] from left base to right base
+      const angle = Math.PI * (1 - t); // PI -> 0
+      const halfSpan = 18.0 + radiusOffset;
+      const baseH = 2.2;
+      const archH = 20.6 + radiusOffset;
+      // Subtle pointed gothic-industrial crown (Atocha's De Dion profile)
+      const x = Math.cos(angle) * halfSpan;
+      const sinA = Math.sin(angle);
+      const peakBoost = Math.pow(sinA, 2.6) * 1.45;
+      const y = baseH + sinA * (archH - 1.45) + peakBoost;
+      return new THREE.Vector2(x, y);
+    }
+
+    const shedGroup = new THREE.Group();
+    worldGroup.add(shedGroup);
+
+    const SHED_Z_START = -46;
+    const SHED_Z_END = 10;
+    const SHED_LEN = SHED_Z_END - SHED_Z_START; // 56m
+    const SHED_Z_MID = (SHED_Z_START + SHED_Z_END) * 0.5;
+
+    // 8A. Side Brick Arcade Walls & Interior Mezzanine Galleries
+    [-1, 1].forEach((side) => {
+      const wx = side * 18.4;
+
+      // Main lower & upper masonry walls with pilasters
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 9.6, SHED_LEN), matBrick);
+      wall.position.set(wx, 4.8, SHED_Z_MID);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      shedGroup.add(wall);
+
+      // Stone cornice along top of side walls
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.85, SHED_LEN + 1.2), matStone);
+      cornice.position.set(wx, 9.8, SHED_Z_MID);
+      shedGroup.add(cornice);
+
+      // Interior mezzanine walkway (y = 5.4)
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, SHED_LEN - 4), matTravertine);
+      deck.position.set(side * 16.2, 5.4, SHED_Z_MID);
+      deck.receiveShadow = true;
+      shedGroup.add(deck);
+
+      // Wrought-iron balustrade along mezzanine
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, SHED_LEN - 4), matIron);
+      rail.position.set(side * 14.7, 6.1, SHED_Z_MID);
+      shedGroup.add(rail);
+
+      // Pilasters, glowing arched gallery windows & pendant globe lamps
+      for (let z = SHED_Z_START + 4; z <= SHED_Z_END - 4; z += 5.2) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(1.9, 9.6, 0.9), matStone);
+        pil.position.set(wx, 4.8, z);
+        shedGroup.add(pil);
+
+        // Glowing arched window on exterior/interior side wall
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.55, 3.2, 2.2), matWindowGlow);
+        win.position.set(wx, 6.2, z + 2.6);
+        shedGroup.add(win);
+
+        // Mezzanine support column
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 5.4, 8), matIron);
+        col.position.set(side * 14.8, 2.7, z);
+        shedGroup.add(col);
+
+        // Hanging warm globe lamp under the gallery
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), matLampBulb);
+        bulb.position.set(side * 14.2, 8.6, z + 2.6);
+        shedGroup.add(bulb);
+      }
+    });
+
+    // 8B. 12 Hinged Wrought-Iron Lattice Trusses + Structural Highlight Overlay (Slide 3)
+    const trussCount = 12;
+    const trussHighlightMeshes = [];
+    const matTrussGlowBase = new THREE.MeshBasicMaterial({
+      color: '#ffba52',
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const archSteps = 26;
+    for (let ti = 0; ti < trussCount; ti++) {
+      const z = SHED_Z_START + 2 + (ti / (trussCount - 1)) * (SHED_LEN - 4);
+      const trussGroup = new THREE.Group();
+      trussGroup.position.z = z;
+
+      const innerPts = [];
+      const outerPts = [];
+      for (let s = 0; s <= archSteps; s++) {
+        const t = s / archSteps;
+        const pIn = getArchPoint(t, -0.55);
+        const pOut = getArchPoint(t, 0.65);
+        innerPts.push(new THREE.Vector3(pIn.x, pIn.y, 0));
+        outerPts.push(new THREE.Vector3(pOut.x, pOut.y, 0));
+      }
+
+      // Inner and outer chord tubes
+      const innerCurve = new THREE.CatmullRomCurve3(innerPts);
+      const outerCurve = new THREE.CatmullRomCurve3(outerPts);
+      const innerMesh = new THREE.Mesh(new THREE.TubeGeometry(innerCurve, 34, 0.2, 6, false), matIron);
+      const outerMesh = new THREE.Mesh(new THREE.TubeGeometry(outerCurve, 34, 0.22, 6, false), matIron);
+      innerMesh.castShadow = true;
+      outerMesh.castShadow = true;
+      trussGroup.add(innerMesh, outerMesh);
+
+      // Web struts (radial & diagonal)
+      const strutGeo = new THREE.CylinderGeometry(0.075, 0.075, 1, 5);
+      const upVec = new THREE.Vector3(0, 1, 0);
+      for (let s = 0; s < archSteps; s++) {
+        const pairs = [
+          [innerPts[s], outerPts[s]],
+          [innerPts[s], outerPts[s + 1]]
+        ];
+        pairs.forEach(([a, b]) => {
+          const dir = new THREE.Vector3().subVectors(b, a);
+          const len = dir.length();
+          const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+          const m = new THREE.Mesh(strutGeo, matIron);
+          m.position.copy(mid);
+          m.scale.set(1, len, 1);
+          m.quaternion.setFromUnitVectors(upVec, dir.normalize());
+          trussGroup.add(m);
+        });
+      }
+
+      // Pinned springing hinges at base of truss
+      [-1, 1].forEach((side) => {
+        const pinBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 10), matDarkSteel);
+        pinBase.rotation.x = Math.PI / 2;
+        pinBase.position.set(side * 17.6, 2.2, 0);
+        trussGroup.add(pinBase);
+      });
+
+      // Structural engineering highlight tube (animated on Slide 3)
+      const glowMat = matTrussGlowBase.clone();
+      const glowMesh = new THREE.Mesh(new THREE.TubeGeometry(innerCurve, 36, 0.34, 8, false), glowMat);
+      trussGroup.add(glowMesh);
+      trussHighlightMeshes.push({ mesh: glowMesh, mat: glowMat, index: ti });
+
+      shedGroup.add(trussGroup);
+    }
+
+    // 8C. Longitudinal Purlins, Glazed Skylight Vault & Ridge Monitor Lantern
+    const purlinSamples = 11;
+    for (let i = 1; i < purlinSamples; i++) {
+      const t = i / purlinSamples;
+      const p = getArchPoint(t, 0.62);
+      const purlin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, SHED_LEN), matIron);
+      purlin.position.set(p.x, p.y, SHED_Z_MID);
+      shedGroup.add(purlin);
+    }
+
+    // Roof shell segments (glass upper skylight, zinc lower eaves)
+    const roofSteps = 22;
+    for (let s = 0; s < roofSteps; s++) {
+      const t0 = s / roofSteps;
+      const t1 = (s + 1) / roofSteps;
+      const p0 = getArchPoint(t0, 0.72);
+      const p1 = getArchPoint(t1, 0.72);
+      const dx = p1.x - p0.x;
+      const dy = p1.y - p0.y;
+      const segLen = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      const isGlass = t0 > 0.2 && t1 < 0.8;
+
+      const panel = new THREE.Mesh(
+        new THREE.BoxGeometry(segLen + 0.08, 0.14, SHED_LEN),
+        isGlass ? matGlassVault : matZincRoof
+      );
+      panel.position.set((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, SHED_Z_MID);
+      panel.rotation.z = ang;
+      if (!isGlass) {
+        panel.castShadow = true;
+        panel.receiveShadow = true;
+      }
+      shedGroup.add(panel);
+    }
+
+    // Ridge Monitor Lantern along the crown
+    const crownPt = getArchPoint(0.5, 0.85);
+    const lanternGlass = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.8, SHED_LEN - 2), matGlassVault);
+    lanternGlass.position.set(0, crownPt.y + 0.9, SHED_Z_MID);
+    shedGroup.add(lanternGlass);
+
+    const lanternRoof = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.28, SHED_LEN - 1), matIron);
+    lanternRoof.position.set(0, crownPt.y + 1.9, SHED_Z_MID);
+    shedGroup.add(lanternRoof);
+
+    // 8D. Iconic 1892 Grand Front Facade (z = -46) & Rear Arch Screen (z = +10)
+    const facadeGroup = new THREE.Group();
+    facadeGroup.position.z = SHED_Z_START;
+    shedGroup.add(facadeGroup);
+
+    // Twin Brick & Limestone Flanking Pavilions
+    [-1, 1].forEach((side) => {
+      const px = side * 19.6;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(6.4, 17.2, 5.2), matBrick);
+      tower.position.set(px, 8.6, 0.5);
+      tower.castShadow = true;
+      tower.receiveShadow = true;
+      facadeGroup.add(tower);
+
+      // Limestone rusticated base & cornices
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.9, 3.6, 5.6), matStone);
+      plinth.position.set(px, 1.8, 0.5);
+      facadeGroup.add(plinth);
+
+      [9.4, 17.3].forEach((cy) => {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.8, 5.8), matStone);
+        band.position.set(px, cy, 0.5);
+        facadeGroup.add(band);
+      });
+
+      // Decorative pavilion hipped roof + finial
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 3.2, 4), matZincRoof);
+      roof.position.set(px, 19.2, 0.5);
+      roof.rotation.y = Math.PI / 4;
+      facadeGroup.add(roof);
+
+      const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 2.2, 6), matGold);
+      finial.position.set(px, 21.6, 0.5);
+      facadeGroup.add(finial);
+
+      // Glowing arched pavilion windows
+      [5.8, 12.8].forEach((wy) => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.4, 0.35), matWindowGlow);
+        win.position.set(px, wy, -2.15);
+        facadeGroup.add(win);
+
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(2.85, 3.85, 0.2), matStone);
+        frame.position.set(px, wy, -2.08);
+        facadeGroup.add(frame);
+      });
+    });
+
+    // Front Portal Glazed Tympanum & Iron Mullions
+    const archShape = new THREE.Shape();
+    const pFirst = getArchPoint(0, 0.3);
+    archShape.moveTo(pFirst.x, 7.6);
+    for (let s = 0; s <= 28; s++) {
+      const p = getArchPoint(s / 28, 0.3);
+      if (p.y >= 7.6) archShape.lineTo(p.x, p.y);
+    }
+    archShape.lineTo(-pFirst.x, 7.6);
+    archShape.closePath();
+
+    const tympanumGlass = new THREE.Mesh(new THREE.ShapeGeometry(archShape), matGlassVault);
+    tympanumGlass.position.z = -0.35;
+    facadeGroup.add(tympanumGlass);
+
+    // Decorative iron transom beam + frieze plaque ("MADRID · PUERTA DE ATOCHA · 1892")
+    const transom = new THREE.Mesh(new THREE.BoxGeometry(34.5, 1.35, 0.9), matIron);
+    transom.position.set(0, 7.6, -0.35);
+    facadeGroup.add(transom);
+
+    const frieze = new THREE.Mesh(
+      new THREE.PlaneGeometry(20, 2.1),
+      new THREE.MeshStandardMaterial({ map: friezeTex, roughness: 0.45, metalness: 0.2 })
+    );
+    frieze.position.set(0, 7.65, -0.84);
+    frieze.rotation.y = Math.PI;
+    facadeGroup.add(frieze);
+
+    // Entrance colonnade arches beneath transom
+    for (let ex = -14; ex <= 14; ex += 5.6) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.4, 10), matIron);
+      col.position.set(ex, 3.7, -0.4);
+      col.castShadow = true;
+      facadeGroup.add(col);
+    }
+
+    // Radial mullions inside the glazed front arch
+    for (let m = -6; m <= 6; m++) {
+      const mx = m * 2.45;
+      const tApprox = 0.5 + mx / 36.2;
+      if (tApprox > 0.08 && tApprox < 0.92) {
+        const topP = getArchPoint(tApprox, 0.2);
+        const h = topP.y - 7.6;
+        if (h > 0.6) {
+          const mul = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, 0.26), matIron);
+          mul.position.set(mx, 7.6 + h * 0.5, -0.42);
+          facadeGroup.add(mul);
+        }
+      }
+    }
+
+    // Concentric iron arch framing the front facade
+    const frontArchPts = [];
+    for (let s = 0; s <= 32; s++) {
+      const p = getArchPoint(s / 32, 0.65);
+      frontArchPts.push(new THREE.Vector3(p.x, p.y, -0.45));
+    }
+    const frontArchMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(frontArchPts), 40, 0.45, 8, false),
+      matIron
+    );
+    facadeGroup.add(frontArchMesh);
+
+    // Iconic Front Pediment, Winged Sculptural Crest & Working Animated Clock!
+    const pedimentGroup = new THREE.Group();
+    pedimentGroup.position.set(0, 22.8, -0.65);
+    facadeGroup.add(pedimentGroup);
+
+    const pedBase = new THREE.Mesh(new THREE.BoxGeometry(8.8, 3.2, 1.3), matStone);
+    pedimentGroup.add(pedBase);
+
+    const pedCrown = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 1.4, 24), matIron);
+    pedCrown.rotation.x = Math.PI / 2;
+    pedCrown.position.y = 0.5;
+    pedimentGroup.add(pedCrown);
+
+    // Allegorical bronze-gold crest wings atop the pediment
+    const crestCenter = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 1), matGold);
+    crestCenter.position.set(0, 3.5, 0);
+    pedimentGroup.add(crestCenter);
+    [-1, 1].forEach((side) => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 0.35), matGold);
+      wing.position.set(side * 2.1, 3.0, 0);
+      wing.rotation.z = side * -0.35;
+      pedimentGroup.add(wing);
+    });
+
+    // Illuminated Clock Face (facing -Z toward the Plaza!)
+    const clockDialMat = new THREE.MeshStandardMaterial({
+      map: clockTex,
+      emissive: new THREE.Color('#ffe5b4'),
+      emissiveMap: clockTex,
+      emissiveIntensity: 0.45,
+      roughness: 0.3
+    });
+    const clockDial = new THREE.Mesh(new THREE.CircleGeometry(2.15, 32), clockDialMat);
+    clockDial.position.set(0, 0.5, -0.74);
+    clockDial.rotation.y = Math.PI;
+    pedimentGroup.add(clockDial);
+
+    const clockBezel = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.16, 12, 32), matGold);
+    clockBezel.position.set(0, 0.5, -0.74);
+    pedimentGroup.add(clockBezel);
+
+    // Animated Clock Hands
+    const clockHourPivot = new THREE.Group();
+    clockHourPivot.position.set(0, 0.5, -0.82);
+    const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 0.08), matDarkSteel);
+    hourHand.position.y = 0.45;
+    clockHourPivot.add(hourHand);
+    pedimentGroup.add(clockHourPivot);
+
+    const clockMinPivot = new THREE.Group();
+    clockMinPivot.position.set(0, 0.5, -0.86);
+    const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.65, 0.08), matDarkSteel);
+    minHand.position.y = 0.68;
+    clockMinPivot.add(minHand);
+    pedimentGroup.add(clockMinPivot);
+
+    // =========================================================================
+    // 9. INDOOR TROPICAL BOTANICAL GARDEN & TURTLE POND
+    // =========================================================================
+    const gardenGroup = new THREE.Group();
+    worldGroup.add(gardenGroup);
+
+    // Warm limestone walkways inside historic shed
+    const shedFloor = new THREE.Mesh(new THREE.BoxGeometry(36, 0.35, SHED_LEN), matConcourseFloor);
+    shedFloor.position.set(0, 0.02, SHED_Z_MID);
+    shedFloor.receiveShadow = true;
+    gardenGroup.add(shedFloor);
+
+    // Raised curved planter terraces filled with rich tropical soil
+    const matSoil = new THREE.MeshStandardMaterial({ color: '#3b2e23', roughness: 0.95 });
+    const matPlanterRim = new THREE.MeshStandardMaterial({ color: '#b7896a', roughness: 0.72 });
+
+    const planterBeds = [
+      { x: -6.8, z: -30, rx: 4.8, rz: 7.5 },
+      { x: 6.8, z: -29, rx: 4.6, rz: 8.2 },
+      { x: -7.6, z: -12, rx: 4.4, rz: 7.8 },
+      { x: 7.6, z: -11, rx: 4.6, rz: 7.2 },
+      { x: -5.8, z: 2, rx: 4.5, rz: 4.4 },
+      { x: 5.8, z: 2.5, rx: 4.4, rz: 4.2 }
+    ];
+    planterBeds.forEach((bed) => {
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.06, 0.75, 22), matPlanterRim);
+      rim.position.set(bed.x, 0.42, bed.z);
+      rim.scale.set(bed.rx, 1, bed.rz);
+      rim.receiveShadow = true;
+      rim.castShadow = true;
+      gardenGroup.add(rim);
+
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.78, 22), matSoil);
+      soil.position.set(bed.x, 0.44, bed.z);
+      soil.scale.set(bed.rx, 1, bed.rz);
+      gardenGroup.add(soil);
+    });
+
+    // The Famous Atocha Turtle Pond (center of the garden, z = -19 to -5)
+    const pondGroup = new THREE.Group();
+    pondGroup.position.set(0, 0.25, -13);
+    gardenGroup.add(pondGroup);
+
+    const pondRim = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.95, 0.50, 28), matStone);
+    pondRim.scale.set(0.95, 1, 1.65);
+    pondRim.position.y = 0.25;
+    pondRim.receiveShadow = true;
+    pondGroup.add(pondRim);
+
+    // Animated rippling water mesh (raised cleanly above stone basin base)
+    const waterGeo = new THREE.CircleGeometry(4.35, 32, 0, Math.PI * 2);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterBasePos = waterGeo.attributes.position.array.slice();
+    const matWater = new THREE.MeshPhysicalMaterial({
+      color: '#1f8580',
+      emissive: new THREE.Color('#0d4448'),
+      emissiveIntensity: 0.35,
+      roughness: 0.1,
+      metalness: 0.22,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      transparent: true,
+      opacity: 0.94
+    });
+    const waterMesh = new THREE.Mesh(waterGeo, matWater);
+    waterMesh.scale.set(0.93, 1, 1.60);
+    waterMesh.position.y = 0.56;
+    pondGroup.add(waterMesh);
+
+    // Basking rocks & tiny stylized Atocha turtles + lily pads
+    const matRock = new THREE.MeshStandardMaterial({ color: '#78736a', roughness: 0.88 });
+    const matTurtle = new THREE.MeshStandardMaterial({ color: '#455936', roughness: 0.65 });
+    const matLily = new THREE.MeshStandardMaterial({ color: '#3b8c48', roughness: 0.6 });
+
+    const rock1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), matRock);
+    rock1.scale.set(1.3, 0.45, 1.1);
+    rock1.position.set(1.2, 0.62, 1.4);
+    pondGroup.add(rock1);
+
+    [[1.0, 0.90, 1.2], [1.55, 0.88, 1.55], [0.85, 0.86, 1.75]].forEach(([tx, ty, tz], idx) => {
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), matTurtle);
+      shell.scale.set(1.25, 0.55, 1.0);
+      shell.position.set(tx, ty, tz);
+      shell.rotation.y = idx * 1.1;
+      pondGroup.add(shell);
+    });
+
+    [[-1.6, -2.2], [-0.8, 3.1], [1.9, -1.8], [-2.1, 0.8], [0.4, -3.5]].forEach(([lx, lz]) => {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 12), matLily);
+      pad.position.set(lx, 0.59, lz);
+      pondGroup.add(pad);
+    });
+
+    // Procedural Tropical Palms & Swaying Fronds
+    const matPalmTrunk = new THREE.MeshStandardMaterial({ color: '#76614d', roughness: 0.92 });
+    const frondColors = ['#2d6e3a', '#3a8442', '#4c9449', '#255c32'];
+    const frondMats = frondColors.map((c) => new THREE.MeshStandardMaterial({
+      color: c,
+      roughness: 0.65,
+      metalness: 0.04,
+      side: THREE.DoubleSide
+    }));
+
+    // Custom arched palm frond geometry
+    function createFrondGeometry(length = 3.2, width = 0.72) {
+      const segs = 8;
+      const geo = new THREE.BufferGeometry();
+      const verts = [];
+      const uvs = [];
+      const indices = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const z = t * length;
+        const y = Math.sin(t * Math.PI * 0.78) * (length * 0.28) - t * t * (length * 0.34);
+        const w = Math.sin(t * Math.PI) * width * (1 - t * 0.25);
+        verts.push(-w, y, z, 0, y + 0.07, z, w, y, z);
+        uvs.push(0, t, 0.5, t, 1, t);
+        if (i < segs) {
+          const base = i * 3;
+          indices.push(base, base + 1, base + 3, base + 1, base + 4, base + 3);
+          indices.push(base + 1, base + 2, base + 4, base + 2, base + 5, base + 4);
+        }
+      }
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+    const sharedFrondGeo = createFrondGeometry(3.3, 0.76);
+    const smallFrondGeo = createFrondGeometry(1.75, 0.55);
+
+    const swayingCrowns = [];
+    function buildPalmTree(x, z, height, leanX, leanZ, scale = 1.0) {
+      const palm = new THREE.Group();
+      palm.position.set(x, 0.65, z);
+
+      // Curved trunk
+      const p0 = new THREE.Vector3(0, 0, 0);
+      const p1 = new THREE.Vector3(leanX * 0.4, height * 0.52, leanZ * 0.4);
+      const p2 = new THREE.Vector3(leanX, height, leanZ);
+      const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
+      const trunkGeo = new THREE.TubeGeometry(curve, 12, 0.26 * scale, 7, false);
+      // Taper trunk top
+      const posAttr = trunkGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vy = posAttr.getY(i);
+        const frac = Math.min(Math.max(vy / height, 0), 1);
+        const cPt = curve.getPoint(frac);
+        const taper = 1.15 - frac * 0.52;
+        posAttr.setX(i, cPt.x + (posAttr.getX(i) - cPt.x) * taper);
+        posAttr.setZ(i, cPt.z + (posAttr.getZ(i) - cPt.z) * taper);
+      }
+      trunkGeo.computeVertexNormals();
+      const trunk = new THREE.Mesh(trunkGeo, matPalmTrunk);
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      palm.add(trunk);
+
+      // Swaying crown of fronds
+      const crown = new THREE.Group();
+      crown.position.copy(p2);
+      const frondCount = 11;
+      for (let f = 0; f < frondCount; f++) {
+        const angle = (f / frondCount) * Math.PI * 2 + (x * 0.3);
+        const pitch = (f % 2 === 0 ? 0.18 : -0.14);
+        const fm = new THREE.Mesh(sharedFrondGeo, frondMats[f % frondMats.length]);
+        fm.scale.setScalar(scale * (0.85 + (f % 3) * 0.12));
+        fm.rotation.order = 'YXZ';
+        fm.rotation.y = angle;
+        fm.rotation.x = pitch;
+        fm.castShadow = true;
+        crown.add(fm);
+      }
+      palm.add(crown);
+      swayingCrowns.push({
+        group: crown,
+        phase: x * 0.45 + z * 0.31,
+        speed: 0.75 + ((Math.abs(x + z) % 5) * 0.08),
+        amp: 0.032
+      });
+      gardenGroup.add(palm);
+    }
+
+    // Place 24 varied palms throughout the Atocha planters
+    const palmSpecs = [
+      [-6.5, -33, 12.2, 0.9, 0.5, 1.05], [-8.8, -28, 9.2, -0.8, 0.4, 0.9], [-4.5, -26, 13.8, 0.6, -0.7, 1.1],
+      [6.2, -33, 11.4, -0.9, 0.6, 1.0], [8.8, -27, 8.6, 0.7, -0.5, 0.88], [4.6, -24, 14.5, -0.6, 0.8, 1.15],
+      [-7.8, -16, 12.8, 1.0, 0.4, 1.05], [-9.4, -10, 9.8, 0.5, -0.8, 0.92], [-5.8, -8, 11.2, 0.7, 0.6, 0.98],
+      [7.4, -15, 13.4, -0.9, -0.5, 1.08], [9.2, -9, 9.0, -0.6, 0.7, 0.86], [5.4, -7, 12.0, -0.7, -0.4, 1.0],
+      [-6.4, 1.5, 10.6, 0.8, -0.6, 0.96], [-4.2, 3.6, 7.6, -0.4, 0.5, 0.8],
+      [6.2, 1.8, 11.4, -0.8, -0.5, 1.0], [4.0, 3.8, 8.2, 0.4, -0.5, 0.84],
+      [-7.4, -21, 7.4, 0.5, 0.3, 0.8], [7.8, -20, 7.8, -0.5, 0.4, 0.82],
+      [-3.2, -35, 8.5, 0.3, 0.6, 0.86], [3.5, -35, 9.4, -0.4, 0.5, 0.9]
+    ];
+    palmSpecs.forEach((p) => buildPalmTree(...p));
+
+    // Understory tropical ferns & lush broad-leaf rosettes
+    planterBeds.forEach((bed, bi) => {
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2 + bi;
+        const rad = 0.45 + (k % 3) * 0.2;
+        const fx = bed.x + Math.cos(a) * bed.rx * rad;
+        const fz = bed.z + Math.sin(a) * bed.rz * rad;
+        const fern = new THREE.Group();
+        fern.position.set(fx, 0.85, fz);
+        for (let b = 0; b < 6; b++) {
+          const leaf = new THREE.Mesh(smallFrondGeo, frondMats[(b + k) % frondMats.length]);
+          leaf.rotation.order = 'YXZ';
+          leaf.rotation.y = (b / 6) * Math.PI * 2;
+          leaf.rotation.x = 0.22;
+          leaf.scale.setScalar(0.68 + (b % 2) * 0.18);
+          fern.add(leaf);
+        }
+        swayingCrowns.push({ group: fern, phase: fx + fz, speed: 1.05, amp: 0.025 });
+        gardenGroup.add(fern);
+      }
+    });
+
+    // Sunlit volumetric-style light shafts & golden floating dust motes inside the garden
+    const shaftMat = new THREE.MeshBasicMaterial({
+      map: createSunShaftTexture(),
+      color: '#ffdf9e',
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const sunShafts = [];
+    [-30, -18, -6].forEach((sz, idx) => {
+      const shaft = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 24), shaftMat);
+      shaft.position.set(-1.5 + idx * 1.5, 11.8, sz);
+      shaft.rotation.z = -0.32;
+      shaft.rotation.y = 0.22;
+      gardenGroup.add(shaft);
+      sunShafts.push(shaft);
+    });
+
+    const dustCount = 260;
+    const dustPositions = new Float32Array(dustCount * 3);
+    const dustSpeeds = new Float32Array(dustCount);
+    for (let i = 0; i < dustCount; i++) {
+      dustPositions[i * 3] = (Math.random() - 0.5) * 30;
+      dustPositions[i * 3 + 1] = 1.5 + Math.random() * 18.5;
+      dustPositions[i * 3 + 2] = SHED_Z_START + 4 + Math.random() * (SHED_LEN - 8);
+      dustSpeeds[i] = 0.18 + Math.random() * 0.32;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    const dustMat = new THREE.PointsMaterial({
+      map: createDustTexture(),
+      size: 0.42,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    gardenGroup.add(dustPoints);
+
+    // =========================================================================
+    // 10. 1992 RAFAEL MONEO EXPANSION (Rotunda, Clock Tower & Concourse)
+    // =========================================================================
+    const moneoGroup = new THREE.Group();
+    worldGroup.add(moneoGroup);
+
+    // 10A. Cylindrical Brick Rotunda (Signature Moneo interchange pavilion)
+    const rotundaGroup = new THREE.Group();
+    rotundaGroup.position.set(27, 0, 16);
+    moneoGroup.add(rotundaGroup);
+
+    const rotBase = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.8, 3.2, 32), matStone);
+    rotBase.position.y = 1.6;
+    rotBase.castShadow = true;
+    rotBase.receiveShadow = true;
+    rotundaGroup.add(rotBase);
+
+    const rotDrum = new THREE.Mesh(new THREE.CylinderGeometry(10.2, 10.2, 9.6, 36), matBrickRotunda);
+    rotDrum.position.y = 8.0;
+    rotDrum.castShadow = true;
+    rotDrum.receiveShadow = true;
+    rotundaGroup.add(rotDrum);
+
+    const rotCornice = new THREE.Mesh(new THREE.CylinderGeometry(10.8, 10.4, 1.0, 36), matStone);
+    rotCornice.position.y = 13.2;
+    rotundaGroup.add(rotCornice);
+
+    // Vertical glazed slits around the rotunda drum
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.2, 0.35), matWindowGlow);
+      slit.position.set(Math.cos(a) * 10.18, 8.2, Math.sin(a) * 10.18);
+      slit.rotation.y = -a + Math.PI / 2;
+      rotundaGroup.add(slit);
+    }
+
+    // Ribbed skylight lantern dome atop the rotunda
+    const rotDome = new THREE.Mesh(
+      new THREE.SphereGeometry(8.6, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.38),
+      matGlassVault
+    );
+    rotDome.position.y = 11.4;
+    rotundaGroup.add(rotDome);
+
+    // Architectural iron meridian ribs over the glass dome
+    for (let ri = 0; ri < 8; ri++) {
+      const rib = new THREE.Mesh(
+        new THREE.TorusGeometry(8.66, 0.09, 6, 24, Math.PI * 0.76),
+        matIron
+      );
+      rib.position.y = 11.4;
+      rib.rotation.y = (ri / 8) * Math.PI;
+      rib.rotation.z = Math.PI * 0.12;
+      rotundaGroup.add(rib);
+    }
+
+    const rotOculus = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 1.2, 16), matZincRoof);
+    rotOculus.position.y = 16.4;
+    rotundaGroup.add(rotOculus);
+
+    // 10B. Rafael Moneo's Square Brick Clock Tower (Campanile at x = 27, z = -4)
+    const towerGroup = new THREE.Group();
+    towerGroup.position.set(27, 0, -4);
+    moneoGroup.add(towerGroup);
+
+    const campShaft = new THREE.Mesh(new THREE.BoxGeometry(5.2, 21.5, 5.2), matBrick);
+    campShaft.position.y = 10.75;
+    campShaft.castShadow = true;
+    campShaft.receiveShadow = true;
+    towerGroup.add(campShaft);
+
+    const campBase = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3.2, 5.8), matStone);
+    campBase.position.y = 1.6;
+    towerGroup.add(campBase);
+
+    const campTop = new THREE.Mesh(new THREE.BoxGeometry(5.9, 1.1, 5.9), matStone);
+    campTop.position.y = 21.8;
+    towerGroup.add(campTop);
+
+    const campSpire = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.8, 3.4), matZincRoof);
+    campSpire.position.y = 23.6;
+    towerGroup.add(campSpire);
+
+    // Illuminated clock faces on all 4 sides of Moneo's campanile
+    [[0, 0, -2.65, Math.PI], [0, 0, 2.65, 0], [2.65, 0, 0, Math.PI / 2], [-2.65, 0, 0, -Math.PI / 2]].forEach(
+      ([cx, , cz, ry]) => {
+        const cf = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24), clockDialMat);
+        cf.position.set(cx, 18.6, cz);
+        cf.rotation.y = ry;
+        towerGroup.add(cf);
+      }
+    );
+
+    // 10C. Modern Travertine Concourse Transition Hall (z = 10 to 29)
+    const concourseFloor = new THREE.Mesh(new THREE.BoxGeometry(46, 0.45, 20), matConcourseFloor);
+    concourseFloor.position.set(0, 0.05, 19.5);
+    concourseFloor.receiveShadow = true;
+    moneoGroup.add(concourseFloor);
+
+    // Concourse glazed roof & curtain wall linking 1892 shed to AVE platforms
+    const concourseRoof = new THREE.Mesh(new THREE.BoxGeometry(44, 0.65, 18.5), matWhiteArch);
+    concourseRoof.position.set(0, 12.2, 19.5);
+    concourseRoof.castShadow = true;
+    moneoGroup.add(concourseRoof);
+
+    // Glass wall separating tropical garden climate from modern concourse
+    const dividerGlass = new THREE.Mesh(new THREE.PlaneGeometry(35, 11.4), matGlassVault);
+    dividerGlass.position.set(0, 5.8, 10.2);
+    moneoGroup.add(dividerGlass);
+
+    // Monumental concourse columns
+    for (let cx = -18; cx <= 18; cx += 9) {
+      [12.5, 26.5].forEach((cz) => {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 12.0, 12), matWhiteArch);
+        c.position.set(cx, 6.0, cz);
+        c.castShadow = true;
+        moneoGroup.add(c);
+      });
+    }
+
+    // Live Cycling LED Departure Boards suspended in the concourse!
+    const boardFrameMat = new THREE.MeshStandardMaterial({ color: '#141820', roughness: 0.4, metalness: 0.7 });
+    const boardScreenMat = new THREE.MeshStandardMaterial({
+      map: boardSystem.texture,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveMap: boardSystem.texture,
+      emissiveIntensity: 0.95,
+      roughness: 0.2
+    });
+
+    function createDepartureBoard(x, y, z, rotY) {
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      grp.rotation.y = rotY;
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(10.8, 4.1, 0.42), boardFrameMat);
+      grp.add(housing);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(10.3, 3.7), boardScreenMat);
+      screen.position.z = -0.22;
+      screen.rotation.y = Math.PI;
+      grp.add(screen);
+      // Suspension rods to ceiling
+      [-4.2, 4.2].forEach((rx) => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), matDarkSteel);
+        rod.position.set(rx, 3.1, 0);
+        grp.add(rod);
+      });
+      moneoGroup.add(grp);
+    }
+    // Primary board facing -Z (visible from Slide 7 mezzanine looking toward platforms!)
+    createDepartureBoard(0, 7.6, 23.5, 0);
+    // Secondary back-to-back board facing platforms (+Z)
+    createDepartureBoard(0, 7.6, 24.0, Math.PI);
+
+    // =========================================================================
+    // 11. MODERN AVE HIGH-SPEED TERMINAL, UMBRELLA CANOPY & ANIMATED TRAINS
+    // =========================================================================
+    const aveGroup = new THREE.Group();
+    worldGroup.add(aveGroup);
+
+    const AVE_Z_START = 29;
+    const AVE_Z_END = 104;
+    const AVE_LEN = AVE_Z_END - AVE_Z_START; // 75m
+    const AVE_Z_MID = (AVE_Z_START + AVE_Z_END) * 0.5;
+
+    // Recessed rail bed ballast
+    const ballastMesh = new THREE.Mesh(new THREE.BoxGeometry(42, 0.32, AVE_LEN + 8), matBallast);
+    ballastMesh.position.set(0, -0.04, AVE_Z_MID + 2);
+    ballastMesh.receiveShadow = true;
+    aveGroup.add(ballastMesh);
+
+    // 4 Raised Granite Platforms (x = -19.5, -13, 0, +13, +19.5 -> let's do 4 clean platforms & 6 tracks)
+    // Tracks at x = -13.0, -6.5, +6.5, +13.0 (4 prominent high-speed tracks flanking 3 wide platforms!)
+    const platformX = [-17.6, 0, 17.6];
+    const platformWidths = [5.2, 8.6, 5.2];
+    const matYellowSafety = new THREE.MeshStandardMaterial({ color: '#e6b83a', roughness: 0.55 });
+    const matPlatformLED = new THREE.MeshStandardMaterial({
+      color: '#fff2d8',
+      emissive: new THREE.Color('#ffd08a'),
+      emissiveIntensity: 1.2
+    });
+
+    platformX.forEach((px, idx) => {
+      const pw = platformWidths[idx];
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(pw, 1.15, AVE_LEN), matPlatformSlab);
+      plat.position.set(px, 0.56, AVE_Z_MID);
+      plat.receiveShadow = true;
+      plat.castShadow = true;
+      aveGroup.add(plat);
+
+      // Yellow tactile safety lines along track edges
+      [-1, 1].forEach((edge) => {
+        if ((idx === 0 && edge === -1) || (idx === 2 && edge === 1)) return;
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, AVE_LEN - 1), matYellowSafety);
+        strip.position.set(px + edge * (pw * 0.5 - 0.45), 1.15, AVE_Z_MID);
+        aveGroup.add(strip);
+      });
+    });
+
+    // 4 High-Speed Ballasted Tracks (dual steel rails + concrete sleepers + hydraulic buffer stops)
+    const trackXs = [-11.8, -6.8, 6.8, 11.8];
+    const matRail = new THREE.MeshStandardMaterial({ color: '#9ca4ad', roughness: 0.28, metalness: 0.9 });
+    const matSleeper = new THREE.MeshStandardMaterial({ color: '#6b6762', roughness: 0.9 });
+    const matBuffer = new THREE.MeshStandardMaterial({ color: '#b53a32', roughness: 0.5, metalness: 0.4 });
+
+    const sleeperCountPerTrack = 56;
+    const totalSleepers = trackXs.length * sleeperCountPerTrack;
+    const sleeperInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.14, 0.28), matSleeper, totalSleepers);
+    const dummy = new THREE.Object3D();
+    let sIdx = 0;
+
+    trackXs.forEach((tx) => {
+      // Left & right steel rails
+      [-0.72, 0.72].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, AVE_LEN + 28), matRail);
+        rail.position.set(tx + rx, 0.2, AVE_Z_MID + 14);
+        aveGroup.add(rail);
+      });
+
+      // Overhead catenary contact wire
+      const wire = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, AVE_LEN + 24), matDarkSteel);
+      wire.position.set(tx, 6.2, AVE_Z_MID + 12);
+      aveGroup.add(wire);
+
+      // Hydraulic buffer stop at concourse end (z = 30.2)
+      const buf = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 1.2), matBuffer);
+      buf.position.set(tx, 0.75, AVE_Z_START + 1.2);
+      aveGroup.add(buf);
+
+      // Sleepers
+      for (let k = 0; k < sleeperCountPerTrack; k++) {
+        dummy.position.set(tx, 0.12, AVE_Z_START + 2.2 + k * 1.65);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        sleeperInst.setMatrixAt(sIdx++, dummy.matrix);
+      }
+    });
+    sleeperInst.instanceMatrix.needsUpdate = true;
+    aveGroup.add(sleeperInst);
+
+    // Rafael Moneo's Iconic "Umbrella" Hypostyle Canopy Roof (Grid of branching columns + coffered squares)
+    const canopyColXs = [-17.6, 0, 17.6];
+    const canopyColZs = [36, 48, 60, 72, 84, 96];
+
+    canopyColXs.forEach((cx) => {
+      canopyColZs.forEach((cz) => {
+        // Slender architectural column
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 8.6, 10), matWhiteArch);
+        col.position.set(cx, 5.4, cz);
+        col.castShadow = true;
+        aveGroup.add(col);
+
+        // 4 diagonal umbrella struts branching cleanly from column shoulder to canopy coffer
+        const colShoulder = new THREE.Vector3(cx, 7.6, cz);
+        const strutUp = new THREE.Vector3(0, 1, 0);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const tip = new THREE.Vector3(cx + sx * 2.4, 10.2, cz + sz * 2.4);
+          const dir = new THREE.Vector3().subVectors(tip, colShoulder);
+          const len = dir.length();
+          const mid = new THREE.Vector3().addVectors(colShoulder, tip).multiplyScalar(0.5);
+          const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, len, 6), matWhiteArch);
+          strut.position.copy(mid);
+          strut.quaternion.setFromUnitVectors(strutUp, dir.normalize());
+          aveGroup.add(strut);
+        });
+
+        // Square coffered canopy module
+        const slabW = cx === 0 ? 15.2 : 11.4;
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(slabW, 0.52, 10.6), matWhiteArch);
+        slab.position.set(cx, 10.4, cz);
+        slab.castShadow = true;
+        slab.receiveShadow = true;
+        aveGroup.add(slab);
+
+        // Warm recessed linear LED uplight under each canopy bay
+        const led = new THREE.Mesh(new THREE.BoxGeometry(slabW * 0.6, 0.08, 0.22), matPlatformLED);
+        led.position.set(cx, 10.1, cz);
+        aveGroup.add(led);
+      });
+    });
+
+    // Continuous longitudinal skylight strips between umbrella rows
+    [-8.8, 8.8].forEach((sx) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, AVE_LEN - 4), matGlassVault);
+      strip.position.set(sx, 10.55, AVE_Z_MID);
+      aveGroup.add(strip);
+    });
+
+    // Sleek Aerodynamic AVE High-Speed Train Builder (Renfe Class 103 Velaro inspired)
+    const matTrainBody = new THREE.MeshStandardMaterial({ color: '#f4f6f9', roughness: 0.22, metalness: 0.32 });
+    const matTrainStripe = new THREE.MeshStandardMaterial({ color: '#8a1c7c', roughness: 0.35, metalness: 0.2 });
+    const matTrainWindow = new THREE.MeshStandardMaterial({
+      color: '#1b2638',
+      emissive: new THREE.Color('#ffdca3'),
+      emissiveIntensity: 0.45,
+      roughness: 0.12,
+      metalness: 0.6
+    });
+    const matHeadlight = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      emissive: new THREE.Color('#e8f4ff'),
+      emissiveIntensity: 2.2
+    });
+    const matTaillight = new THREE.MeshStandardMaterial({
+      color: '#ff3b3b',
+      emissive: new THREE.Color('#ff2424'),
+      emissiveIntensity: 2.0
+    });
+
+    function createAVETrain(carCount = 4) {
+      const train = new THREE.Group();
+      const carLen = 11.2;
+      const gap = 0.35;
+      const totalLen = carCount * carLen + (carCount - 1) * gap;
+
+      for (let i = 0; i < carCount; i++) {
+        const car = new THREE.Group();
+        const cz = (i - (carCount - 1) * 0.5) * (carLen + gap);
+        car.position.z = cz;
+
+        const isFront = i === 0;
+        const isRear = i === carCount - 1;
+        const bodyLen = (isFront || isRear) ? carLen - 2.6 : carLen;
+        const bodyZOffset = isFront ? 1.3 : (isRear ? -1.3 : 0);
+
+        // Main rounded aerodynamic fuselage
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.75, bodyLen), matTrainBody);
+        body.position.set(0, 1.95, bodyZOffset);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        car.add(body);
+
+        // Roof fairing
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.32, bodyLen, 10), matTrainBody);
+        roof.rotation.x = Math.PI / 2;
+        roof.scale.set(1.0, 1.0, 0.32);
+        roof.position.set(0, 3.32, bodyZOffset);
+        car.add(roof);
+
+        // Iconic Renfe magenta livery stripe along both sides
+        [-1.34, 1.34].forEach((sx) => {
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, bodyLen + 0.1), matTrainStripe);
+          stripe.position.set(sx, 1.48, bodyZOffset);
+          car.add(stripe);
+
+          // Continuous tinted window band with warm interior glow
+          const winBand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.78, bodyLen - 0.6), matTrainWindow);
+          winBand.position.set(sx, 2.38, bodyZOffset);
+          car.add(winBand);
+        });
+
+        // Underbody bogies
+        const under = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.58, bodyLen - 0.6), matDarkSteel);
+        under.position.set(0, 0.55, bodyZOffset);
+        car.add(under);
+
+        // Aerodynamic sculpted nose cones on lead & tail cars
+        if (isFront || isRear) {
+          const dir = isFront ? -1 : 1;
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(1.38, 3.6, 12), matTrainBody);
+          nose.rotation.x = dir * (Math.PI / 2);
+          nose.scale.set(0.95, 1, 0.88);
+          nose.position.set(0, 1.78, dir * (carLen * 0.5 - 0.9));
+          nose.castShadow = true;
+          car.add(nose);
+
+          // Panoramic windshield visor
+          const visor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 1.2), matDarkSteel);
+          visor.position.set(0, 2.48, dir * (carLen * 0.5 - 2.0));
+          visor.rotation.x = dir * 0.38;
+          car.add(visor);
+
+          // LED Headlights / Taillights
+          const lightMat = isFront ? matHeadlight : matTaillight;
+          [-0.65, 0.65].forEach((lx) => {
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lightMat);
+            lamp.position.set(lx, 1.35, dir * (carLen * 0.5 + 0.12));
+            car.add(lamp);
+          });
+        }
+
+        // Pantograph on car 1
+        if (i === 1) {
+          const panto = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.9), matDarkSteel);
+          panto.position.set(0, 4.45, 0);
+          car.add(panto);
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6), matDarkSteel);
+          arm.position.set(0, 3.9, 0);
+          arm.rotation.x = 0.45;
+          car.add(arm);
+        }
+
+        train.add(car);
+      }
+
+      train.userData.totalLen = totalLen;
+      return train;
+    }
+
+    // Spawn 3 AVE trains on the platforms
+    const aveTrain1 = createAVETrain(4); // Track 2 (x = -6.8): Active arrive/dwell/depart
+    aveTrain1.position.set(-6.8, 0.25, 58);
+    aveGroup.add(aveTrain1);
+
+    const aveTrain2 = createAVETrain(4); // Track 3 (x = +6.8): Staggered active depart/arrive
+    aveTrain2.position.set(6.8, 0.25, 68);
+    aveGroup.add(aveTrain2);
+
+    const aveTrain3 = createAVETrain(3); // Track 1 (x = -11.8): Docked boarding train
+    aveTrain3.position.set(-11.8, 0.25, 51);
+    aveGroup.add(aveTrain3);
+
+    // =========================================================================
+    // 12. ANIMATED STYLIZED STATION PASSENGERS
+    // =========================================================================
+    const passengers = [];
+    const outfitColors = ['#2e3b4e', '#6e3b3b', '#3b5748', '#7d6346', '#4a4a58', '#8c5338', '#304a5e'];
+    const matSkin = new THREE.MeshStandardMaterial({ color: '#e5c1a3', roughness: 0.7 });
+    const outfitMats = outfitColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.78 }));
+
+    const pBodyGeo = new THREE.CapsuleGeometry(0.18, 0.62, 4, 8);
+    const pHeadGeo = new THREE.SphereGeometry(0.15, 8, 8);
+    const pLegGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.58, 6);
+
+    function spawnPassenger(path, speed, phase) {
+      const grp = new THREE.Group();
+      const mat = outfitMats[Math.floor(Math.random() * outfitMats.length)];
+      const torso = new THREE.Mesh(pBodyGeo, mat);
+      torso.position.y = 1.05;
+      torso.castShadow = true;
+      grp.add(torso);
+
+      const head = new THREE.Mesh(pHeadGeo, matSkin);
+      head.position.y = 1.62;
+      grp.add(head);
+
+      const legL = new THREE.Mesh(pLegGeo, matDarkSteel);
+      legL.position.set(-0.09, 0.34, 0);
+      const legR = new THREE.Mesh(pLegGeo, matDarkSteel);
+      legR.position.set(0.09, 0.34, 0);
+      grp.add(legL, legR);
+
+      worldGroup.add(grp);
+      passengers.push({ group: grp, legL, legR, path, speed, phase });
+    }
+
+    // Concourse, Garden Walkway, Mezzanine & Platform pedestrian paths
+    const pedPaths = [
+      // Concourse cross-flow (y = 0.28)
+      { a: new THREE.Vector3(-19, 0.28, 17), b: new THREE.Vector3(19, 0.28, 17) },
+      { a: new THREE.Vector3(-17, 0.28, 22), b: new THREE.Vector3(17, 0.28, 22) },
+      { a: new THREE.Vector3(-15, 0.28, 25.5), b: new THREE.Vector3(15, 0.28, 25.5) },
+      // Garden walkways
+      { a: new THREE.Vector3(-12.5, 0.2, -40), b: new THREE.Vector3(-12.5, 0.2, 8) },
+      { a: new THREE.Vector3(12.5, 0.2, -40), b: new THREE.Vector3(12.5, 0.2, 8) },
+      // Upper mezzanine galleries (y = 5.58)
+      { a: new THREE.Vector3(-16.1, 5.58, -38), b: new THREE.Vector3(-16.1, 5.58, 6) },
+      { a: new THREE.Vector3(16.1, 5.58, -38), b: new THREE.Vector3(16.1, 5.58, 6) },
+      // Center AVE platform (y = 1.14)
+      { a: new THREE.Vector3(-2.1, 1.14, 31), b: new THREE.Vector3(-2.1, 1.14, 78) },
+      { a: new THREE.Vector3(2.1, 1.14, 31), b: new THREE.Vector3(2.1, 1.14, 78) },
+      // Side platforms
+      { a: new THREE.Vector3(-17.4, 1.14, 32), b: new THREE.Vector3(-17.4, 1.14, 68) },
+      { a: new THREE.Vector3(17.4, 1.14, 32), b: new THREE.Vector3(17.4, 1.14, 68) }
+    ];
+
+    pedPaths.forEach((path, pi) => {
+      const count = pi < 3 ? 6 : 5;
+      for (let k = 0; k < count; k++) {
+        spawnPassenger(path, 0.035 + (k % 3) * 0.012, (k / count) + pi * 0.17);
+      }
+    });
+
+    // =========================================================================
+    // 13. FUTURE ATOCHA PASANTE UNDERGROUND THROUGH-STATION (Slide 8 Cutaway)
+    // =========================================================================
+    const pasanteGroup = new THREE.Group();
+    pasanteGroup.position.y = -10.5;
+    worldGroup.add(pasanteGroup);
+
+    const matTunnelShell = new THREE.MeshStandardMaterial({
+      color: '#1b384c',
+      emissive: new THREE.Color('#1a6f8a'),
+      emissiveIntensity: 0.45,
+      roughness: 0.4,
+      metalness: 0.5,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide
+    });
+
+    const matTunnelRing = new THREE.MeshStandardMaterial({
+      color: '#67d7e8',
+      emissive: new THREE.Color('#47c4de'),
+      emissiveIntensity: 1.35,
+      roughness: 0.2
+    });
+
+    const matCavernPlatform = new THREE.MeshStandardMaterial({
+      color: '#1f2d3d',
+      emissive: new THREE.Color('#134157'),
+      emissiveIntensity: 0.55,
+      roughness: 0.45
+    });
+
+    const matShaftGlow = new THREE.MeshBasicMaterial({
+      color: '#67d7e8',
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Twin Deep-Bore High-Speed Tunnels running North–South (Chamartín ↔ Atocha ↔ South)
+    const TUNNEL_LEN = 180;
+    const TUNNEL_Z_MID = 22;
+    [-6.2, 6.2].forEach((tx) => {
+      const bore = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.2, 3.2, TUNNEL_LEN, 20, 1, true),
+        matTunnelShell
+      );
+      bore.rotation.x = Math.PI / 2;
+      bore.position.set(tx, 0, TUNNEL_Z_MID);
+      pasanteGroup.add(bore);
+
+      // Luminous structural tunnel segment rings
+      for (let rz = -62; rz <= 106; rz += 8) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(3.25, 0.11, 8, 24), matTunnelRing);
+        ring.position.set(tx, 0, rz);
+        pasanteGroup.add(ring);
+      }
+
+      // Glowing subterranean tracks
+      [-0.7, 0.7].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, TUNNEL_LEN), matTunnelRing);
+        rail.position.set(tx + rx, -2.1, TUNNEL_Z_MID);
+        pasanteGroup.add(rail);
+      });
+    });
+
+    // Subterranean Atocha Pasante Station Cavern & Central Island Platform
+    const cavernPlat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.2, 52), matCavernPlatform);
+    cavernPlat.position.set(0, -1.7, 22);
+    pasanteGroup.add(cavernPlat);
+
+    [-3.45, 3.45].forEach((ex) => {
+      const edgeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 51), matTunnelRing);
+      edgeGlow.position.set(ex, -1.05, 22);
+      pasanteGroup.add(edgeGlow);
+    });
+
+    // Vertical light shafts connecting subterranean cavern up to Moneo's concourse
+    [12, 22, 32].forEach((sz) => {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 10.5, 12, 1, true), matShaftGlow);
+      shaft.position.set(0, 4.5, sz);
+      pasanteGroup.add(shaft);
+    });
+
+    // Animated Glowing Subterranean Express Train Streams
+    const matSubTrain = new THREE.MeshStandardMaterial({
+      color: '#c2f7ff',
+      emissive: new THREE.Color('#47d7f0'),
+      emissiveIntensity: 2.4,
+      roughness: 0.15
+    });
+    const matSubTrail = new THREE.MeshBasicMaterial({
+      color: '#47d7f0',
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const subTrains = [];
+    [
+      { x: -6.2, dir: -1, speed: 34, offset: 0 },
+      { x: -6.2, dir: -1, speed: 34, offset: 90 },
+      { x: 6.2, dir: 1, speed: 30, offset: 35 },
+      { x: 6.2, dir: 1, speed: 30, offset: 125 }
+    ].forEach((cfg) => {
+      const g = new THREE.Group();
+      const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 13, 6, 12), matSubTrain);
+      pod.rotation.x = Math.PI / 2;
+      g.add(pod);
+      const trail = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 16, 10), matSubTrail);
+      trail.rotation.x = Math.PI / 2;
+      trail.position.z = -cfg.dir * 13;
+      g.add(trail);
+      g.position.set(cfg.x, -1.0, 0);
+      pasanteGroup.add(g);
+      subTrains.push({ group: g, ...cfg });
+    });
+
+    // =========================================================================
+    // 14. UI, SLIDE STATE, CAMERA CHOREOGRAPHY & 3D PINS
+    // =========================================================================
+    let currentSlide = 0;
+    let lightOverride = 'auto'; // 'auto' | 'daylight' | 'golden' | 'twilight'
+    let orbitMode = false;
+    let cinemaMode = false;
+    let autoTour = false;
+    let autoTourElapsed = 0;
+    const AUTO_TOUR_DURATION = 11.0; // seconds per slide
+
+    // Camera animation state
+    const camAnim = {
+      active: false,
+      progress: 1,
+      duration: 2.0,
+      fromPos: new THREE.Vector3().copy(camera.position),
+      toPos: new THREE.Vector3(...SLIDES[0].camPos),
+      fromTarget: new THREE.Vector3(...SLIDES[0].camTarget),
+      toTarget: new THREE.Vector3(...SLIDES[0].camTarget),
+      currentTarget: new THREE.Vector3(...SLIDES[0].camTarget)
+    };
+
+    // Mouse parallax state
+    const pointer = { x: 0, y: 0, smoothX: 0, smoothY: 0 };
+    window.addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+
+    // DOM elements
+    const slideCard = document.getElementById('slide-card');
+    const elChapter = document.getElementById('card-chapter');
+    const elEra = document.getElementById('card-era');
+    const elTitle = document.getElementById('card-title');
+    const elSubtitle = document.getElementById('card-subtitle');
+    const elBody = document.getElementById('card-body');
+    const elSpecs = document.getElementById('card-specs');
+    const elCounter = document.getElementById('slide-counter');
+    const dotsTrack = document.getElementById('dots-track');
+    const pinsLayer = document.getElementById('pins-layer');
+    const autoProgressBar = document.getElementById('auto-progress-bar');
+
+    // Build slide dots
+    SLIDES.forEach((s, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'dot-btn' + (idx === 0 ? ' active' : '');
+      btn.dataset.tooltip = `${idx + 1}. ${s.title}`;
+      btn.setAttribute('aria-label', `Go to slide ${idx + 1}: ${s.title}`);
+      btn.addEventListener('click', () => goToSlide(idx));
+      dotsTrack.appendChild(btn);
+    });
+
+    // Active 3D pins DOM array
+    let activePinItems = [];
+    function rebuildPins(pins) {
+      pinsLayer.innerHTML = '';
+      activePinItems = pins.map((p) => {
+        const el = document.createElement('div');
+        el.className = 'pin' + (p.cyan ? ' pin-cyan' : '');
+        el.innerHTML = `
+          <div class="pin-label">
+            <div class="pin-title">${p.title}</div>
+            <div class="pin-sub">${p.sub}</div>
+          </div>
+          <div class="pin-stem"></div>
+          <div class="pin-dot"></div>
+        `;
+        pinsLayer.appendChild(el);
+        return { el, worldPos: new THREE.Vector3(...p.pos) };
+      });
+    }
+
+    function renderSlideCard(idx) {
+      const s = SLIDES[idx];
+      slideCard.classList.add('transitioning');
+      setTimeout(() => {
+        elChapter.textContent = s.chapter;
+        elEra.textContent = s.era;
+        elTitle.textContent = s.title;
+        elSubtitle.textContent = s.subtitle;
+        elBody.textContent = s.body;
+        elSpecs.innerHTML = s.specs
+          .map((sp) => `<div class="spec-item"><span class="spec-val">${sp.val}</span><span class="spec-lbl">${sp.lbl}</span></div>`)
+          .join('');
+        slideCard.classList.remove('transitioning');
+      }, 170);
+
+      elCounter.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(SLIDES.length).padStart(2, '0')}`;
+      Array.from(dotsTrack.children).forEach((dot, i) => {
+        dot.classList.toggle('active', i === idx);
+      });
+      rebuildPins(s.pins);
+    }
+
+    function goToSlide(idx, instant = false) {
+      currentSlide = (idx + SLIDES.length) % SLIDES.length;
+      const s = SLIDES[currentSlide];
+      autoTourElapsed = 0;
+      autoProgressBar.style.width = '0%';
+
+      if (orbitMode) setOrbitMode(false);
+
+      camAnim.fromPos.copy(camera.position);
+      camAnim.fromTarget.copy(camAnim.currentTarget);
+      camAnim.toPos.set(...s.camPos);
+      camAnim.toTarget.set(...s.camTarget);
+      camAnim.progress = instant ? 1 : 0;
+      camAnim.active = !instant;
+
+      if (instant) {
+        camera.position.copy(camAnim.toPos);
+        camAnim.currentTarget.copy(camAnim.toTarget);
+        camera.lookAt(camAnim.currentTarget);
+      }
+
+      renderSlideCard(currentSlide);
+    }
+
+    function setOrbitMode(enabled) {
+      orbitMode = enabled;
+      orbit.enabled = enabled;
+      document.body.classList.toggle('orbit-mode', enabled);
+      document.getElementById('btn-orbit').classList.toggle('active', enabled);
+      if (enabled) {
+        camAnim.active = false;
+        orbit.target.copy(camAnim.currentTarget);
+        orbit.update();
+        if (autoTour) setAutoTour(false);
+      } else {
+        camAnim.currentTarget.copy(orbit.target);
+      }
+    }
+
+    function setCinemaMode(enabled) {
+      cinemaMode = enabled;
+      document.body.classList.toggle('cinema-mode', enabled);
+      document.getElementById('btn-cinema').classList.toggle('active', enabled);
+    }
+
+    function setAutoTour(enabled) {
+      autoTour = enabled;
+      autoTourElapsed = 0;
+      document.body.classList.toggle('auto-tour', enabled);
+      document.getElementById('btn-autotour').classList.toggle('active', enabled);
+      document.getElementById('icon-play').style.display = enabled ? 'none' : 'inline';
+      document.getElementById('icon-pause').style.display = enabled ? 'inline' : 'none';
+      document.getElementById('lbl-autotour').textContent = enabled ? 'Pause' : 'Auto-Tour';
+      if (enabled && orbitMode) setOrbitMode(false);
+    }
+
+    // Button bindings
+    document.getElementById('btn-prev').addEventListener('click', () => goToSlide(currentSlide - 1));
+    document.getElementById('btn-next').addEventListener('click', () => goToSlide(currentSlide + 1));
+    document.getElementById('btn-orbit').addEventListener('click', () => setOrbitMode(!orbitMode));
+    document.getElementById('btn-cinema').addEventListener('click', () => setCinemaMode(true));
+    document.getElementById('cinema-exit').addEventListener('click', () => setCinemaMode(false));
+    document.getElementById('btn-autotour').addEventListener('click', () => setAutoTour(!autoTour));
+
+    document.querySelectorAll('[data-light]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        lightOverride = btn.dataset.light;
+        document.querySelectorAll('[data-light]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        goToSlide(currentSlide + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goToSlide(currentSlide - 1);
+      } else if (e.key >= '1' && e.key <= '8') {
+        goToSlide(parseInt(e.key, 10) - 1);
+      } else if (e.key.toLowerCase() === 'o') {
+        setOrbitMode(!orbitMode);
+      } else if (e.key.toLowerCase() === 'c' || (e.key === 'Escape' && cinemaMode)) {
+        setCinemaMode(!cinemaMode);
+      } else if (e.key.toLowerCase() === 'p') {
+        setAutoTour(!autoTour);
+      }
+    });
+
+    // Initialize Slide 0 immediately
+    goToSlide(0, true);
+
+    // =========================================================================
+    // 15. LIVE ANIMATION & RENDER LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const projVec = new THREE.Vector3();
+    let currentCutaway = 0.0;
+    let currentTrussGlow = 0.0;
+
+    // Smooth ease-in-out cubic
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    // Smoothly compute AVE train Z position (arrive -> dwell -> depart cycle)
+    function computeAVEPosition(elapsed, phaseOffset) {
+      const cycle = 22.0; // seconds per full arrive-dwell-depart cycle
+      const t = ((elapsed + phaseOffset) % cycle) / cycle;
+      const zDocked = 55.5;
+      const zFar = 132.0;
+
+      if (t < 0.28) {
+        // Arriving and decelerating smoothly to platform
+        const u = t / 0.28;
+        const ease = 1 - Math.pow(1 - u, 3);
+        return THREE.MathUtils.lerp(zFar, zDocked, ease);
+      } else if (t < 0.66) {
+        // Dwelling at platform for boarding
+        return zDocked;
+      } else if (t < 0.94) {
+        // Accelerating smoothly out southbound
+        const u = (t - 0.66) / 0.28;
+        const ease = u * u * u;
+        return THREE.MathUtils.lerp(zDocked, zFar, ease);
+      } else {
+        return zFar;
+      }
+    }
+
+    function updateLighting(dt) {
+      const s = SLIDES[currentSlide];
+      const presetKey = lightOverride === 'auto' ? s.lighting : lightOverride;
+      const target = LIGHTING_PRESETS[presetKey];
+      const lerpAmt = Math.min(1, dt * 2.4);
+
+      skyUniforms.uTopColor.value.lerp(target.skyTop, lerpAmt);
+      skyUniforms.uMidColor.value.lerp(target.skyMid, lerpAmt);
+      skyUniforms.uHorizonColor.value.lerp(target.skyHorizon, lerpAmt);
+      skyUniforms.uSunColor.value.lerp(target.sunColor, lerpAmt);
+      skyUniforms.uStarOpacity.value = THREE.MathUtils.lerp(skyUniforms.uStarOpacity.value, target.starOpacity, lerpAmt);
+
+      sunLight.position.lerp(target.sunPos, lerpAmt);
+      skyUniforms.uSunDir.value.copy(sunLight.position).normalize();
+      sunLight.color.lerp(target.sunColor, lerpAmt);
+      sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, target.sunIntensity, lerpAmt);
+
+      hemiLight.color.lerp(target.hemiSky, lerpAmt);
+      hemiLight.groundColor.lerp(target.hemiGround, lerpAmt);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, target.hemiIntensity, lerpAmt);
+
+      scene.fog.color.lerp(target.fogColor, lerpAmt);
+      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, target.fogDensity, lerpAmt);
+
+      interiorLights.forEach((pl) => {
+        pl.intensity = THREE.MathUtils.lerp(pl.intensity, target.lampIntensity * 22, lerpAmt);
+      });
+
+      matWindowGlow.emissiveIntensity = THREE.MathUtils.lerp(matWindowGlow.emissiveIntensity, target.windowGlow, lerpAmt);
+      matLampBulb.emissiveIntensity = THREE.MathUtils.lerp(matLampBulb.emissiveIntensity, 0.5 + target.lampIntensity * 1.1, lerpAmt);
+      clockDialMat.emissiveIntensity = THREE.MathUtils.lerp(clockDialMat.emissiveIntensity, 0.25 + target.windowGlow * 0.65, lerpAmt);
+      shaftMat.opacity = THREE.MathUtils.lerp(shaftMat.opacity, target.shaftOpacity, lerpAmt);
+      bloomPass.strength = THREE.MathUtils.lerp(bloomPass.strength, target.bloomStrength, lerpAmt);
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, target.exposure, lerpAmt);
+    }
+
+    function updatePins() {
+      if (cinemaMode) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const canShow = !camAnim.active || camAnim.progress > 0.65;
+
+      activePinItems.forEach((item) => {
+        projVec.copy(item.worldPos).project(camera);
+        const inFront = projVec.z < 1.0 && projVec.z > -1.0;
+        const sx = (projVec.x * 0.5 + 0.5) * w;
+        const sy = (-projVec.y * 0.5 + 0.5) * h;
+        const onScreen = inFront && sx > 30 && sx < w - 30 && sy > 70 && sy < h - 90;
+
+        if (canShow && onScreen) {
+          item.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
+          item.el.classList.add('visible');
+        } else {
+          item.el.classList.remove('visible');
+        }
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      const s = SLIDES[currentSlide];
+
+      // 1. Auto-Tour progression
+      if (autoTour && !orbitMode) {
+        autoTourElapsed += dt;
+        const pct = Math.min(100, (autoTourElapsed / AUTO_TOUR_DURATION) * 100);
+        autoProgressBar.style.width = `${pct}%`;
+        if (autoTourElapsed >= AUTO_TOUR_DURATION) {
+          goToSlide(currentSlide + 1);
+        }
+      }
+
+      // 2. Smooth Camera Fly-Through + Idle Drift & Mouse Parallax
+      pointer.smoothX = THREE.MathUtils.lerp(pointer.smoothX, pointer.x, dt * 3.0);
+      pointer.smoothY = THREE.MathUtils.lerp(pointer.smoothY, pointer.y, dt * 3.0);
+
+      if (!orbitMode) {
+        if (camAnim.active) {
+          camAnim.progress = Math.min(1, camAnim.progress + dt / camAnim.duration);
+          const e = easeInOutCubic(camAnim.progress);
+          camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
+          camAnim.currentTarget.lerpVectors(camAnim.fromTarget, camAnim.toTarget, e);
+          if (camAnim.progress >= 1) camAnim.active = false;
+        } else {
+          // Subtle cinematic idle breathing drift + gentle mouse parallax
+          const driftX = Math.sin(elapsed * 0.35) * 0.75 + pointer.smoothX * 1.1;
+          const driftY = Math.cos(elapsed * 0.28) * 0.35 - pointer.smoothY * 0.55;
+          camera.position.set(
+            camAnim.toPos.x + driftX,
+            camAnim.toPos.y + driftY,
+            camAnim.toPos.z + Math.sin(elapsed * 0.22) * 0.45
+          );
+          camAnim.currentTarget.copy(camAnim.toTarget);
+        }
+        camera.lookAt(camAnim.currentTarget);
+      } else {
+        orbit.update();
+      }
+
+      // 3. Dynamic Lighting Interpolation
+      updateLighting(dt);
+
+      // 4. Slide 3 Structural Truss Highlight Sweep
+      const targetTruss = s.trussHighlight ? 1.0 : 0.0;
+      currentTrussGlow = THREE.MathUtils.lerp(currentTrussGlow, targetTruss, dt * 3.0);
+      trussHighlightMeshes.forEach(({ mat, index }) => {
+        if (currentTrussGlow > 0.01) {
+          const wave = Math.sin(elapsed * 2.4 - index * 0.55) * 0.5 + 0.5;
+          mat.opacity = currentTrussGlow * (0.28 + wave * 0.55);
+        } else {
+          mat.opacity = 0;
+        }
+      });
+
+      // 5. Slide 8 Atocha Pasante Ground Cutaway & Subterranean Trains
+      const targetCutaway = s.cutaway ? 1.0 : 0.0;
+      currentCutaway = THREE.MathUtils.lerp(currentCutaway, targetCutaway, dt * 2.6);
+      const groundAlpha = THREE.MathUtils.lerp(1.0, 0.24, currentCutaway);
+      cutawayMaterials.forEach((m) => {
+        m.opacity = groundAlpha;
+        m.depthWrite = currentCutaway < 0.35;
+      });
+      pasanteGroup.visible = currentCutaway > 0.04 || orbitMode;
+      matTunnelShell.opacity = THREE.MathUtils.lerp(0.15, 0.65, Math.max(currentCutaway, orbitMode ? 0.5 : 0));
+
+      if (pasanteGroup.visible) {
+        subTrains.forEach((st) => {
+          const span = 172;
+          const dist = ((elapsed * st.speed + st.offset) % span);
+          st.group.position.z = st.dir > 0 ? (-64 + dist) : (108 - dist);
+        });
+      }
+
+      // 6. AVE High-Speed Trains Arriving & Departing
+      aveTrain1.position.z = computeAVEPosition(elapsed, 4.0);
+      aveTrain2.position.z = computeAVEPosition(elapsed, 15.0);
+
+      // 7. Living Tropical Garden: Swaying Palms, Pond Ripples & Floating Dust Motes
+      for (let i = 0; i < swayingCrowns.length; i++) {
+        const sc = swayingCrowns[i];
+        sc.group.rotation.z = Math.sin(elapsed * sc.speed + sc.phase) * sc.amp;
+        sc.group.rotation.x = Math.cos(elapsed * sc.speed * 0.8 + sc.phase) * sc.amp * 0.7;
+      }
+
+      // Pond ripples
+      const wAttr = waterGeo.attributes.position;
+      for (let i = 0; i < wAttr.count; i++) {
+        const bx = waterBasePos[i * 3];
+        const bz = waterBasePos[i * 3 + 2];
+        const dist = Math.hypot(bx, bz);
+        wAttr.setY(i, Math.sin(dist * 2.6 - elapsed * 2.4) * 0.032 + Math.cos(bx * 1.8 + elapsed * 1.6) * 0.018);
+      }
+      wAttr.needsUpdate = true;
+
+      // Rising sunlit dust motes
+      const dAttr = dustGeo.attributes.position;
+      for (let i = 0; i < dustCount; i++) {
+        let dy = dAttr.getY(i) + dustSpeeds[i] * dt;
+        if (dy > 20.0) dy = 1.5;
+        dAttr.setY(i, dy);
+        dAttr.setX(i, dAttr.getX(i) + Math.sin(elapsed * 0.5 + i) * 0.004);
+      }
+      dAttr.needsUpdate = true;
+
+      // 8. Animated Walking Station Passengers
+      for (let i = 0; i < passengers.length; i++) {
+        const p = passengers[i];
+        const raw = (elapsed * p.speed + p.phase) % 2.0;
+        const forward = raw < 1.0;
+        const t = forward ? raw : 2.0 - raw;
+        p.group.position.lerpVectors(p.path.a, p.path.b, t);
+        const dir = new THREE.Vector3().subVectors(forward ? p.path.b : p.path.a, p.group.position);
+        if (dir.lengthSq() > 0.0001) {
+          p.group.rotation.y = Math.atan2(dir.x, dir.z);
+        }
+        const stride = Math.sin(elapsed * 7.5 + p.phase * 12) * 0.42;
+        p.legL.rotation.x = stride;
+        p.legR.rotation.x = -stride;
+      }
+
+      // 9. Ticking 1892 Historic Facade Clock + Cycling LED Departure Boards
+      const now = new Date();
+      const mins = now.getMinutes() + now.getSeconds() / 60;
+      const hrs = (now.getHours() % 12) + mins / 60;
+      clockMinPivot.rotation.z = (mins / 60) * Math.PI * 2;
+      clockHourPivot.rotation.z = (hrs / 12) * Math.PI * 2;
+      boardSystem.tick(elapsed);
+
+      // 10. Project 3D Landmark Callout Pins
+      updatePins();
+
+      // 11. Render Frame
+      composer.render();
+    }
+
+    // Resize Handler
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+    });
+
+    // Start render loop & dismiss loader
+    animate();
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        document.getElementById('loader').classList.add('hidden');
+      }, 350);
+    });
+  </script>
+</body>
+</html>
